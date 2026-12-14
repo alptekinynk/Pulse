@@ -1,5 +1,61 @@
 # Pulse · macOS SSH yöneticisi
 
+Repoyu klonladıysanız [kaynaktan kurulum](#kaynaktan-kurulum) adımlarını izleyin. Hazır bir DMG indirdiyseniz [DMG ile kurulum](#dmg-ile-kurulum) bölümüne geçin.
+
+## Kaynaktan kurulum
+
+Pulse, macOS 13 ve üzerindeki Apple Silicon ve Intel Mac’ler için derlenir. Projeyi yazma izniniz olan herhangi bir klasörde tutabilirsiniz.
+
+### 1. Geliştirme araçlarını hazırlayın
+
+Terminal’i açın. Apple Command Line Tools yüklü değilse aşağıdaki komutu çalıştırın ve açılan pencerede kurulumu tamamlayın.
+
+```bash
+xcode-select --install
+```
+
+Node.js ve npm yüklü değilse [Node.js LTS yükleyicisini](https://nodejs.org/en/download) kullanın. Homebrew kullanıyorsanız bunun yerine `brew install node` çalıştırabilirsiniz.
+
+Devam etmeden önce aşağıdaki komutların sürüm bilgisi gösterdiğini kontrol edin.
+
+```bash
+git --version
+swiftc --version
+node --version
+npm --version
+```
+
+### 2. Repoyu klonlayın
+
+Repoyu zaten klonladıysanız Terminal’de `build.sh` dosyasının bulunduğu klasöre geçin ve 3. adımdan devam edin. İlk kez indiriyorsanız şu komutları çalıştırın.
+
+```bash
+mkdir -p ~/Developer
+cd ~/Developer
+git clone https://github.com/alptekinynk/Pulse.git
+cd Pulse
+```
+
+### 3. Pulse’u derleyin
+
+```bash
+bash build.sh
+```
+
+İlk derlemede betik, bağımlılıkları `npm ci --ignore-scripts` ile indirir. Bu aşamada internet bağlantısı gerekir. Derleme tamamlandığında proje klasöründe `Pulse.app` oluşur.
+
+### 4. Uygulamalar klasörüne kurun
+
+Aşağıdaki komutla proje klasörünü Finder’da açın.
+
+```bash
+open .
+```
+
+`Pulse.app` dosyasını **Uygulamalar** klasörüne sürükleyin. Ardından Spotlight’ta (⌘ Boşluk) **Pulse** aratıp açın. Uygulamayı taşımadan denemek için proje klasöründe `open ./Pulse.app` çalıştırabilirsiniz.
+
+İlk deneme için **3 terminal aç** düğmesine tıklayın. Üç yerel kabuk açıldığında [ortak yazmayı](#ortak-yazma) deneyebilir veya [ilk SSH bağlantınızı](#ilk-bağlantı) kurabilirsiniz.
+
 ## DMG ile kurulum
 
 Paket macOS 13 ve üzeri için Apple Silicon ve Intel sürümlerini içerir. Çalıştırmak için Node.js veya Xcode gerekmez.
@@ -30,12 +86,15 @@ Envanter ve parolalar `~/Library/Application Support/PulseSSH/vault.bin` dosyas�
 
 Pulse terminal çıktılarını dosyaya kaydetmez. Yerel ve uzak kabukların geçmiş dosyaları, SSH known_hosts kayıtları ve pano kendi ayarlarına tabidir. SSH ayarlarında tanımlı proxy ve diğer bağlantı kuralları geçerlidir.
 
-## Kaynaktan derleme
+## Derlemeyi test etme
 
-Apple Command Line Tools ve npm ile `./build.sh` çalıştırın. Paketler eksikse npm ci kullanılır. Yerel imza değiştiğinde Anahtar Zinciri yeniden izin isteyebilir. Uygulama Apple tarafından noter onaylı bir dağıtım paketi değildir.
+Derleme sonrasında, uygulamayı taşımadan önce proje klasöründe isteğe bağlı olarak şu testi çalıştırabilirsiniz.
 
-`./Pulse.app/Contents/MacOS/Pulse --self-test` geçici bir kasa ve üç gerçek yerel zsh oturumu kullanır. Uzak SSH sunucusu gerektirmez.
+```bash
+./Pulse.app/Contents/MacOS/Pulse --self-test
+```
 
+Test geçici bir kasa ve üç yerel zsh oturumu kullanır. Uzak SSH sunucusu gerektirmez. Başarılı olduğunda Terminal’de `Vault PASS` ve `PASS` görünür. Uygulamayı yeniden derlediğinizde yerel imza değişebilir ve Anahtar Zinciri yeniden izin isteyebilir.
 
 ## DMG oluşturma
 
