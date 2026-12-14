@@ -1,0 +1,44 @@
+# Pulse · macOS SSH yöneticisi
+
+## DMG ile kurulum
+
+Paket macOS 13 ve üzeri için Apple Silicon ve Intel sürümlerini içerir. Çalıştırmak için Node.js veya Xcode gerekmez.
+
+1. Pulse açık ise oturumlarınızı tamamlayıp uygulamayı kapatın.
+2. `Pulse-1.0-universal.dmg` dosyasını açın ve Pulse uygulamasını Applications klasörüne sürükleyin.
+3. Disk görüntüsünü çıkarın ve Uygulamalar klasöründen Pulse’u açın.
+
+Bu sürüm yerel imzalıdır. Apple Developer ID imzası ve noter onayı bulunmadığı için macOS internetten indirilen kopyanın açılmasını engelleyebilir.
+
+## İlk bağlantı
+
+1. ⌘N ile ad, müşteri, cluster, kullanıcı ve adresi girin. Rol alanına örneğin “PostgreSQL / birincil” yazabilirsiniz. Parola isteğe bağlıdır.
+2. Sol listeden makineye tıklayın. SSH ilk bağlantıda anahtar izi sorarsa onaylamadan önce sunucu yöneticisinden doğrulayın.
+3. OpenSSH, mevcut SSH yapılandırmanızı ve anahtarlarınızı kullanır. SSH parola istediğinde panel başlığındaki **Parola** düğmesi kayıtlı parolayı yalnız o oturuma yollar. İstemin doğru makineye ait olduğunu kontrol edin. Düğme yalnızca terminal yankısı kapalı ve satır modu açıkken çalışır. Bu kontrol istemin kimliğini doğrulayamaz.
+4. ⌘K ile arayın. Enter ilk sonucu açar. Yıldız favoriye ekler, ⧉ adresi kopyalar, ••• kaydı düzenler. Müşteri sekmeleri envanteri filtreler. Açık terminaller sekme değişiminde görünür kalır.
+5. Cluster yanındaki ▷ ile filtreye uyan makineleri topluca açın. **Düzen** ile ızgara ve yan yana görünüm arasında geçin. ⌘T yeni yerel zsh açar. Paneli × ile kapatın. ⌘W ana pencereyi kapatır.
+
+## Ortak yazma
+
+Ana ekrandan **3 terminal aç** ile üç yerel oturum deneyebilirsiniz. SSH oturumlarında önce tek tek oturum açın. Hedef panellerin sol üst kutularını işaretleyin, **Ortak yaz** veya ⌘⇧B ile listeyi doğrulayın. Seçili bir panelde `hostname` yazın ve Enter'a basın. Her terminal çıktıyı ayrı gösterir. ⌘⇧B ile durdurun.
+
+Yayın, seçili panellerden girilen tuşları ve yapıştırılan metni iletir. Oturumların aynı komut satırında, dizinde veya yetki düzeyinde olduğunu denetlemez. Parola girmeden önce yayını durdurun. Seçim değişimi, yeni oturum, oturum sonlanması veya uygulamadan ayrılma yayını durdurur.
+
+## Yerel veriler
+
+Envanter ve parolalar `~/Library/Application Support/PulseSSH/vault.bin` dosyasında AES-256-GCM ile şifrelenir. Rastgele anahtar bu Mac'in Anahtar Zinciri'nde `local.pulse.sshmanager` servisi altında saklanır. Kasa dosyası tek başına geri yükleme için yeterli değildir. Anahtar silinirse veriler kurtarılamaz. Uygulama açıldığında kasa bellekte çözülür. Mac'inizi açık ve kilitsiz bırakmayın.
+
+Pulse terminal çıktılarını dosyaya kaydetmez. Yerel ve uzak kabukların geçmiş dosyaları, SSH known_hosts kayıtları ve pano kendi ayarlarına tabidir. SSH ayarlarında tanımlı proxy ve diğer bağlantı kuralları geçerlidir.
+
+## Kaynaktan derleme
+
+Apple Command Line Tools ve npm ile `./build.sh` çalıştırın. Paketler eksikse npm ci kullanılır. Yerel imza değiştiğinde Anahtar Zinciri yeniden izin isteyebilir. Uygulama Apple tarafından noter onaylı bir dağıtım paketi değildir.
+
+`./Pulse.app/Contents/MacOS/Pulse --self-test` geçici bir kasa ve üç gerçek yerel zsh oturumu kullanır. Uzak SSH sunucusu gerektirmez.
+
+
+## DMG oluşturma
+
+Proje kökünde `bash package-dmg.sh` çalıştırın. Betik ayrı bir klasörde iki mimari için derleme yapar, disk görüntüsünü doğrular ve SHA-256 dosyasını üretir. GitHub Releases için `dist/` içindeki DMG ve yanındaki `.sha256` dosyasını birlikte yükleyin. Bu dizin Git takibinin dışındadır.
+
+İki dosya aynı klasördeyken o klasörde `shasum -a 256 -c Pulse-1.0-universal.dmg.sha256` ile bütünlüğü kontrol edebilirsiniz.

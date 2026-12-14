@@ -1,0 +1,45 @@
+<!doctype html><html lang="tr"><head>
+<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src 'self'">
+<link rel="stylesheet" href="xterm.css"><link rel="stylesheet" href="app.css">
+<script defer src="xterm.js"></script><script defer src="addon-fit.js"></script><script defer src="app.js"></script></head>
+<body>
+<header><div class="brand"><svg width="33" height="25" viewBox="0 0 36 25"><path d="M0 13h8l5-10 7 19 5-13 3 4h8" stroke="currentColor" stroke-width="3" fill="none"/></svg>PULSE</div>
+<nav id="tabs"></nav><button id="new" class="primary">＋ Makine ekle</button></header>
+<div id="body"><aside>
+<div class="row"><b>Envanter</b><small id="count"></small></div>
+<div id="finder"><span>⌕</span><input id="search" placeholder="Makine, IP, rol ara"><kbd>⌘ K</kbd></div>
+<section id="inventory"></section>
+<button id="local">＋　Yerel terminal <kbd>⌘ T</kbd></button>
+</aside>
+<main>
+<div class="row toolbar"><b id="title">Çalışma alanı</b><small id="total"></small><div class="grow"></div>
+<button id="layout" title="Izgara veya yan yana">▥　Düzen</button>
+<button id="cast">◎　Ortak yaz</button></div>
+<div id="warning" hidden></div>
+<div id="home">
+<div class="hero"><canvas width="820" height="530"></canvas>
+<div class="intro"><div class="tag">●　PULSE　/　SSH</div>
+<h1>Bağlantı merkezi<span>.</span></h1>
+<p id="hint">İlk makinenizi ekleyin veya üç yerel terminalde<br>ortak yazmayı deneyin.</p>
+<button class="primary" id="first">＋ Makine ekle</button> <button id="lab">›_　3 terminal aç</button></div></div>
+<div class="row"><b id="quickTitle">Hızlı başlangıç</b></div><div id="quick"></div>
+</div>
+<div id="grid" hidden></div>
+</main></div>
+<footer><span id="status">◇　Yerel kasa</span><span>SSH　/　ZSH</span><div class="grow"></div><span>⌘ N　Makine ekle</span><span id="time"></span></footer>
+<dialog id="editor"><form id="form" autocomplete="off">
+<div class="row"><b id="formtitle"></b><button type="button" id="cancel">✕</button></div>
+<label>Makine adı<input required name="name" maxlength="64" placeholder="web-prod-01"></label>
+<label>Rol<input name="role" maxlength="64" placeholder="Nginx · Web"></label>
+<label>Müşteri<input required name="client" list="clients" maxlength="60" placeholder="Firma adı"></label>
+<label>Cluster<input required name="cluster" list="clusters" maxlength="60" placeholder="Production"></label>
+<label>IP adresi veya sunucu adı<input required name="host" placeholder="10.0.1.12"></label>
+<label>SSH portu<input type="number" min="1" max="65535" name="port" required></label>
+<label>Kullanıcı<input required name="user" placeholder="admin"></label>
+<label>Parola · isteğe bağlı<input name="password" type="password" autocomplete="new-password"></label>
+<datalist id="clients"></datalist><datalist id="clusters"></datalist>
+<div class="row"><label id="clearbox"><input type="checkbox" name="clear"> Kayıtlı parolayı sil</label>
+<span class="grow"></span><button type="button" id="remove">Sil</button><button class="primary">Kaydet</button></div>
+</form></dialog>
+<dialog id="ask"><b id="question"></b><p id="detail"></p><div class="row"><button id="no">İptal</button><button id="yes"></button></div></dialog>
+<div id="toast" hidden></div></body></html>
