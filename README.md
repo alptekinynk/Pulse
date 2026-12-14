@@ -1,5 +1,11 @@
 # Pulse · macOS SSH yöneticisi
 
+Sunucularınızı müşteri ve cluster bazında düzenleyin. Bir grubu tek seferde açın ve **Ortak yaz** ile aynı komutu seçtiğiniz terminallerde çalıştırın.
+
+![Pulse’ta Atlas müşterisinin API grubunu açma ve üç terminalde aynı anda hostname ve uptime komutlarını çalıştırma](docs/pulse-demo.gif)
+
+*Demodaki makineler, IP adresleri ve terminal çıktıları örnektir.*
+
 Repoyu klonladıysanız [kaynaktan kurulum](#kaynaktan-kurulum) adımlarını izleyin. Hazır bir DMG indirdiyseniz [DMG ile kurulum](#dmg-ile-kurulum) bölümüne geçin.
 
 ## Kaynaktan kurulum
