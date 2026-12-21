@@ -17,7 +17,7 @@ minimum=$(plutil -extract LSMinimumSystemVersion raw Info.plist)
 for arch in arm64 x86_64; do
   target="$arch-apple-macosx$minimum"
   clang -target "$target" -Wall -c shell.c -o ".build/shell-$arch.o"
-  swiftc -target "$target" -O main.swift ".build/shell-$arch.o" -import-objc-header shell.h -o ".build/Pulse-$arch"
+  swiftc -target "$target" -O main.swift Transfer.swift ".build/shell-$arch.o" -import-objc-header shell.h -o ".build/Pulse-$arch"
 done
 lipo -create .build/Pulse-arm64 .build/Pulse-x86_64 -output "$B/MacOS/Pulse"
 codesign --force --sign - --options runtime "$app"

@@ -98,4 +98,20 @@ button:disabled{opacity:.48;cursor:default}
 #records .grow{min-width:0}
 #toast{position:fixed;bottom:45px;left:50%;transform:translateX(-50%);border-radius:9px;z-index:12}
 #detail{white-space:pre-line;overflow-wrap:anywhere}
+.transferActions{border-top:1px solid var(--line);padding-top:16px}
+#wizard,#activity,#importReview{width:580px}
+#wizard label,#importReview label{display:block;color:inherit}
+#exportMode,#exportPick,#exportSummary{margin:20px 0}
+#exportMode p{margin:4px 0 20px 27px}
+.notice,#unlinked,.meta.missing{color:var(--amber)}
+#pickSearch,#activitySearch{width:100%;margin:10px 0}
+.scrollList{max-height:42vh;overflow:auto;overflow-wrap:anywhere}
+.scrollList>div,#pickRows label{padding:9px 4px;border-bottom:1px solid var(--line)}
+#pickRows .group{background:#19232c;color:var(--mint)}
+#pickRows input{accent-color:var(--mint);margin-right:9px}
+#pickRows .child{padding-left:24px}
+#reviewHosts{margin-bottom:16px;max-height:24vh}
+#activityRows{max-height:55vh}
+#activityRows time{display:block;color:var(--dim);font:var(--mono);margin-bottom:5px}
+#exportSummary label{min-width:0;flex:1}
 @media(max-width:1050px){aside{width:242px}.brand{width:140px}canvas{right:-15%;opacity:.6}}

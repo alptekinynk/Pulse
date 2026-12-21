@@ -27,7 +27,7 @@ function ask(q,d,yes,fn){
 $('no').onclick=()=>$('ask').close()
 function selectCredential(c){
   selected=c
-  $('choose').textContent=c?`${c.name} · ${c.user}`:edit&&!edit.credentialID?`Mevcut · ${edit.user}`:'Kayıt seç…'
+  $('choose').textContent=c?`${c.name} · ${c.user}`:edit?.user&&!edit.credentialID?`Mevcut · ${edit.user}`:'Kayıt seç…'
 }
 function usage(c){return hosts.filter(h=>h.credentialID===c.id).length}
 function renderPool(){
@@ -181,7 +181,7 @@ $('form').onsubmit=e=>{
   e.preventDefault()
   const obj=Object.fromEntries(new FormData(e.target))
   if(selected){obj.credentialID=selected.id;obj.user=selected.user}
-  else if(edit&&!edit.credentialID)obj.user=edit.user
+  else if(edit?.user&&!edit.credentialID)obj.user=edit.user
   else return openPool()
   obj.name=obj.name.trim();obj.host=obj.host.trim();obj.cluster=obj.cluster||''
   if(obj.nodeType)obj.nodeNumber=Number(obj.nodeNumber)
@@ -225,7 +225,9 @@ function render(){
     box.open=true
     sum.prepend(btn('▷ '+group.length,e=>{
       e.preventDefault()
-      ask('Grubu aç?',group.map(x=>x.name+' · '+x.host).join('\n'),'Bağlan',()=>group.forEach(x=>start(x)))
+      const ready=group.filter(x=>x.user)
+      if(!ready.length)return toast('Önce makineleri düzenleyerek kimlik bilgisi seçin.')
+      ask('Grubu aç?',group.map(x=>x.name+' · '+x.host+(x.user?'':' · Kimlik bilgisi yok, atlanacak')).join('\n'),'Bağlan',()=>ready.forEach(x=>start(x)))
     },'plain','Listelenen makineleri aç'))
     box.append(sum)
     for(const m of group){
@@ -233,7 +235,7 @@ function render(){
       const link=btn('',()=>start(m),'open plain',m.user+'@'+m.host+':'+m.port+' · '+m.role)
       const label=el('strong',roleLabel(m))
       label.append(el('span',m.name));link.title=m.name+' · '+link.title
-      link.append(label,el('span',m.host,'meta'))
+      link.append(label,el('span',m.host+(m.user?'':' · Kimlik seç'),m.user?'meta':'meta missing'))
       row.append(btn(m.star?'★':'☆',()=>post('star',{id:m.id}),m.star?'plain star':'plain','Favori'),link,
         btn('⧉',()=>{post('copy',{s:m.host});toast('Adres kopyalandı')},'plain','IP kopyala'),
         btn('•••',()=>editor(m),'plain','Düzenle'))
@@ -314,6 +316,7 @@ function passwordPrompt(term){
 $('layout').onclick=()=>{side=!side;arrange()}
 let seq=0
 function start(h=null){
+  if(h&&!h.user){editor(h);return toast('Bağlanmak için kimlik bilgisi seçip kaydedin.')}
   disarm()
   const id=uuid(),box=el('div','','pane'),bar=el('div','','bar'),area=el('div','','term')
   const label=h?h.client+' / '+h.name+' · '+h.user+'@'+h.host+':'+h.port:'Yerel · zsh '+(++seq)
@@ -374,8 +377,133 @@ document.addEventListener('keydown',e=>{
   }
   e.preventDefault()
 },true)
+let wizard,activity=[]
+$('export').onclick=()=>{
+  wizard={step:0,all:true,credentials:new Set(),clients:new Set(),hosts:new Set()}
+  $('exportMode').querySelector('input').checked=true
+  showStep(0);$('wizard').showModal()
+}
+$('closeWizard').onclick=()=>$('wizard').close()
+$('wizard').onclose=()=>{$('filePassword').value=$('fileRepeat').value='';wizard=null}
+function selectedMachines(){
+  return hosts.filter(h=>wizard.all||(wizard.clients.has(h.client)&&wizard.hosts.has(h.id)))
+}
+function showStep(step){
+  wizard.step=step
+  $('stepTitle').textContent=['Dışa aktar','1 / 3 · Kimlik bilgileri','2 / 3 · Müşteriler','3 / 3 · Makineler','Aktarım özeti'][step]
+  $('exportMode').hidden=step!==0
+  $('exportPick').hidden=step===0||step===4
+  $('exportSummary').hidden=step!==4
+  $('previous').hidden=!step
+  $('next').textContent=step===4?'Dışa aktar':'İleri'
+  $('pickSearch').value=''
+  if(step>0&&step<4){renderChoices();$('pickRows').scrollTop=0}
+  if(step===4){
+    const machines=selectedMachines()
+    const roles=wizard.all?catalog.roles.length:new Set(machines.map(h=>h.role).filter(Boolean)).size
+    const clusters=wizard.all?Object.values(catalog.clusters).flat().length:new Set(machines.filter(h=>h.cluster).map(h=>JSON.stringify([h.client,h.cluster]))).size
+    const missing=machines.filter(h=>wizard.all?!h.user:!wizard.credentials.has(h.credentialID)).length
+    $('exportCounts').textContent=`${wizard.all?catalog.clients.length:wizard.clients.size} müşteri · ${clusters} cluster · ${roles} rol · ${wizard.all?credentials.length:wizard.credentials.size} kimlik bilgisi · ${machines.length} makine`
+    $('unlinked').textContent=missing?`${missing} makine kimlik bilgisi olmadan aktarılacak.`:''
+    $('filePassword').oninput()
+  }
+}
+function renderChoices(){
+  const step=wizard.step,rows=$('pickRows'),q=$('pickSearch').value.trim().toLowerCase()
+  const selected=[null,wizard.credentials,wizard.clients,wizard.hosts][step]
+  const items=step===1?credentials.map(c=>({id:c.id,label:`${c.name} · ${c.user}`})):
+    step===2?catalog.clients.map(name=>({id:name,label:`${name} · ${hosts.filter(h=>h.client===name).length} makine`})):
+    hosts.filter(h=>wizard.clients.has(h.client)).map(h=>({
+      id:h.id,customer:h.client,group:h.cluster||roleLabel(h),
+      label:`${roleLabel(h)} · ${h.name} · ${h.host}`+(wizard.credentials.has(h.credentialID)?'':' · Kimlik bilgisi yok')
+    }))
+  const visible=items.filter(i=>[i.label,i.customer,i.group].join(' ').toLowerCase().includes(q))
+  const top=rows.scrollTop
+  rows.replaceChildren()
+  function choice(text,items,cls=''){
+    const label=el('label',text,cls),check=el('input')
+    check.type='checkbox'
+    const count=items.filter(i=>selected.has(i.id)).length
+    check.checked=count===items.length
+    check.indeterminate=count>0&&count<items.length
+    check.onchange=()=>{
+      for(const i of items)check.checked?selected.add(i.id):selected.delete(i.id)
+      renderChoices()
+    }
+    label.prepend(check);rows.append(label)
+  }
+  if(visible.length)choice(q?'Sonuçların tümünü seç':'Tümünü seç',visible,'group')
+  else rows.append(el('p',step===3&&!wizard.clients.size?'Müşteri seçilmedi. Yalnızca seçili kimlik bilgileri aktarılacak.':'Eşleşen kayıt yok.'))
+  if(step===3){
+    for(const customer of new Set(visible.map(i=>i.customer))){
+      const machines=visible.filter(i=>i.customer===customer)
+      choice(customer,machines,'group')
+      for(const group of new Set(machines.map(i=>i.group))){
+        const members=machines.filter(i=>i.group===group)
+        choice(group,members)
+        for(const item of members)choice(item.label,[item],'child')
+      }
+    }
+  }else for(const item of visible)choice(item.label,[item])
+  $('pickCount').textContent=`${items.filter(i=>selected.has(i.id)).length} / ${items.length} seçili`
+  rows.scrollTop=top
+}
+$('pickSearch').oninput=renderChoices
+$('filePassword').oninput=()=>{
+  const secrets=wizard.all?(credentials.length||hosts.some(h=>h.saved)):wizard.credentials.size
+  $('exportNotice').textContent=$('filePassword').value?'Dosyayı açmak için bu parola gerekecek.':
+    secrets?'Dosya şifrelenmeyecek. Dosyayı alan herkes içindeki parolaları okuyabilir.':'Dosya şifrelenmeden kaydedilecek.'
+}
+$('previous').onclick=()=>showStep(wizard.all?0:wizard.step-1)
+$('next').onclick=()=>{
+  if(!wizard.step){
+    wizard.all=$('exportMode').querySelector(':checked').value==='all'
+    return showStep(wizard.all?4:1)
+  }
+  if(wizard.step===2&&!wizard.clients.size&&!wizard.credentials.size)return toast('Bir müşteri veya kimlik bilgisi seçin.')
+  if(wizard.step<4)return showStep(wizard.step+1)
+  const password=$('filePassword').value
+  if(password!==$('fileRepeat').value)return toast('Dosya parolaları eşleşmiyor.')
+  post('export',{all:wizard.all,clients:[...wizard.clients],credentials:[...wizard.credentials],hosts:selectedMachines().map(h=>h.id),password})
+}
+$('import').onclick=()=>post('openImport')
+$('closeReview').onclick=()=>$('importReview').close()
+$('importReview').onclose=()=>post('cancelImport')
+$('applyImport').onclick=()=>post('applyImport',{mode:$('conflict').value})
+$('conflict').onchange=()=>{
+  $('conflictHint').textContent={
+    keep:'Eşleşen makineler atlanır. Aynı isimli kimlik bilgilerinin içeriği farklıysa yeni makineye kimlik bilgisi bağlanmaz.',
+    update:'Eşleşen makineler ve ortak kimlik bilgileri dosyadakilerle değiştirilir.',
+    copy:'Çakışan müşteriler ve kimlik bilgileri yeni adlarla eklenir.'
+  }[$('conflict').value]
+}
+$('history').onclick=()=>post('history')
+$('closeActivity').onclick=()=>$('activity').close()
+$('activitySearch').oninput=()=>{
+  const q=$('activitySearch').value.trim().toLowerCase(),rows=$('activityRows')
+  rows.replaceChildren()
+  for(const event of activity){
+    const date=new Date(event.time*1000).toLocaleString('tr-TR')
+    if(!(event.message+' '+date).toLowerCase().includes(q))continue
+    const row=el('div',event.message)
+    row.prepend(el('time',date));rows.append(row)
+  }
+  if(!rows.childElementCount)rows.append(el('p',q?'Eşleşen işlem yok.':'Henüz kayıtlı işlem yok.'))
+}
 window.receive=(type,data)=>{
   switch(type){
+    case 'history':
+      activity=data;$('activitySearch').value='';$('activitySearch').oninput()
+      $('activity').showModal();break
+    case 'exported':
+      $('wizard').close();toast('Dışa aktarıldı: '+data);break
+    case 'importPreview':
+      $('reviewSummary').textContent=`${data.summary}. Mevcut kayıtlarla eşleşen: ${data.existing} makine ve ${data.credentials} kimlik bilgisi.`
+      $('reviewHosts').replaceChildren(...data.machines.map(text=>el('div',text)))
+      $('conflict').value='keep';$('conflict').onchange();$('importReview').showModal();break
+    case 'imported':
+      $('importReview').close();$('preferences').close()
+      client='';$('search').value='';render();toast(data);break
     case 'catalog':catalog=data;break
     case 'catalogSaved':{
       $('entry').close()
@@ -462,8 +590,17 @@ function test(){
   if(fields.nodeNumber.value!=='0'||fields.nodeNumber.disabled)throw Error('node')
   fields.role.value='web';fields.role.onchange()
   if(!fields.nodeNumber.disabled)throw Error('standalone')
-  credentials=[]
   $('cancel').click()
+  $('settings').click();$('export').click()
+  $('next').click()
+  if(wizard.step!==4||!wizard.all)throw Error('full export')
+  $('previous').click();$('exportMode').querySelector('[value=custom]').click()
+  $('next').click();$('next').click()
+  $('pickRows').querySelector('input').click()
+  $('next').click();$('pickRows').querySelector('input').click();$('next').click()
+  if(wizard.step!==4||selectedMachines().length!==1||!$('unlinked').textContent)throw Error('custom export')
+  $('closeWizard').click();$('closeSettings').click()
+  credentials=[]
   hosts=[];render()
   lab()
   $('selectAll').click()

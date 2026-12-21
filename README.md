@@ -82,7 +82,9 @@ Bu sürüm yerel imzalıdır. Apple Developer ID imzası ve noter onayı bulunma
 
 ## Müşteriler, roller ve cluster’lar
 
-**Ayarlar** içinden müşterileri, rolleri ve müşteriye bağlı cluster’ları yönetin. Yeni rol oluştururken **Cluster’a bağlı rol** seçeneğini işaretlerseniz makine formunda cluster seçimi gerekir. Müşteri ve cluster alanlarının yanındaki **＋** ile formdan ayrılmadan kayıt ekleyebilirsiniz. Ad değişikliği bağlı makineleri de günceller. Kullanımdaki kayıtlar silinemez.
+**Ayarlar** içinden müşterileri, rolleri ve müşteriye bağlı cluster’ları yönetin. Yeni rol oluştururken **Cluster’a bağlı rol** seçeneğini işaretlerseniz makine formunda cluster seçimi gerekir. Müşteri ve cluster alanlarının yanındaki **＋** ile formdan ayrılmadan kayıt ekleyebilirsiniz. Ad değişikliği bağlı makineleri de günceller. Kullanılan roller ve cluster’lar tek başına silinemez.
+
+**Ayarlar → Müşteriler → Düzenle → Sil** müşteriyi, o müşterinin makinelerini ve cluster’larını birlikte siler. Onay penceresinde bağlı kayıt sayılarını kontrol edin. İşlem geri alınamaz. Ortak kimlik bilgileri, roller ve diğer müşteriler korunur. Açık oturumlar devam eder.
 
 **Kubernetes Node** sistem rolünde cluster, Master veya Worker ve node numarası seçin. Pulse sıfırdan başlayarak aynı cluster ve node tipi için ilk boş numarayı önerir. Envanterde önce master’lar, sonra worker’lar numara sırasıyla görünür. Cluster’a bağlı olmayan makineler rol altında listelenir.
 
@@ -106,6 +108,19 @@ Ana ekrandan **3 terminal aç** ile üç yerel oturum deneyebilirsiniz. SSH otur
 
 Yayın, seçili panellerden girilen tuşları ve yapıştırılan metni iletir. Oturumların aynı komut satırında, dizinde veya yetki düzeyinde olduğunu denetlemez. Parola girmeden önce yayını durdurun. Seçim değişimi, yeni oturum, oturum sonlanması veya uygulamadan ayrılma yayını durdurur.
 
+## Veri aktarımı ve işlem geçmişi
+
+**Ayarlar → Dışa aktar** ile başka bir Pulse kurulumunda açılabilen `.pulse` dosyası oluşturun.
+
+- **Tümü** müşterileri, cluster’ları, rolleri, makineleri, favorileri ve parolalarıyla birlikte kimlik bilgilerini içerir. Eski makineye özel parolalar da aktarılır.
+- **Özel** ile sırayla kimlik bilgilerini, müşterileri ve makineleri seçin. Seçili kimlik bilgileri, onları kullanan bir makine seçmeseniz de paylaşılır. Yalnızca seçili makinelerin gerektirdiği roller ve cluster’lar eklenir. Seçmediğiniz kimlik bilgileri ve eski makineye özel parolalar paylaşılmaz. İlgili makineler kullanıcı adı ve parola olmadan aktarılır. Bu makineleri açmadan önce **Kimlik seç** üzerinden bir kayıt bağlayın.
+
+**Dosya parolası isteğe bağlıdır. Boş bırakırsanız dosyayı alan herkes içindeki parolaları okuyabilir.** Kayıtlı parolaları dışa aktaran kişi Mac’te kimliğini doğrular. Dosya parolası belirlerseniz dosya AES-256-GCM ile şifrelenir; alıcının dosyayı açabilmesi için parolayı ayrı bir kanaldan paylaşın.
+
+**Ayarlar → İçe aktar** ile güvendiğiniz bir `.pulse` dosyasını seçin. Önizlemede makineleri ve çakışma sayılarını kontrol edin. Varsayılan seçenek mevcut kayıtları korur. Aynı adlı kimlik bilgisinin içeriği farklıysa yeni makineye yerel parola bağlanmaz. **Güncelle** eşleşen kayıtları değiştirir; ortak kimlik bilgilerini kullanan tüm makineler etkilenebilir. **Kopya olarak ekle** çakışan müşterileri ve kimlik bilgilerini yeni adlarla oluşturur. Dosya boyutu sınırı 32 MB’tır.
+
+**Ayarlar → İşlem geçmişi** başarılı kayıt değişikliklerini ve aktarımları tarih sırasıyla gösterir. Geçmiş yerel şifreli kasada tutulur, parola alanlarını içermez ve aktarım dosyasına eklenmez.
+
 ## Yerel veriler
 
 Envanter ve parolalar `~/Library/Application Support/PulseSSH/vault.bin` dosyasında AES-256-GCM ile şifrelenir. Rastgele anahtar bu Mac'in Anahtar Zinciri'nde `local.pulse.sshmanager` servisi altında saklanır. Kasa dosyası tek başına geri yükleme için yeterli değildir. Anahtar silinirse veriler kurtarılamaz. Uygulama açıldığında kasa bellekte çözülür. Mac'inizi açık ve kilitsiz bırakmayın.
@@ -120,7 +135,7 @@ Derleme sonrasında, uygulamayı taşımadan önce proje klasöründe isteğe ba
 ./Pulse.app/Contents/MacOS/Pulse --self-test
 ```
 
-Test geçici bir kasa ve üç yerel zsh oturumu kullanır. Uzak SSH sunucusu gerektirmez. Başarılı olduğunda Terminal’de `Vault PASS` ve `PASS` görünür. Uygulamayı yeniden derlediğinizde yerel imza değişebilir ve Anahtar Zinciri yeniden izin isteyebilir.
+Test geçici bir kasa ve üç yerel zsh oturumu kullanır. Uzak SSH sunucusu gerektirmez. Başarılı olduğunda Terminal’de `Transfer PASS`, `Vault PASS` ve `PASS` görünür. Uygulamayı yeniden derlediğinizde yerel imza değişebilir ve Anahtar Zinciri yeniden izin isteyebilir.
 
 ## DMG oluşturma
 

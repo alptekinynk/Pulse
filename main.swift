@@ -17,6 +17,12 @@ struct Inventory: Codable {
     var hosts:[Host]
     var credentials:[Credential]
     var catalog:Catalog?
+    var history:[Activity]?
+}
+struct Activity:Codable {
+    let time:Double
+    let message:String
+    init(_ message:String){self.message=message;time=Date().timeIntervalSince1970}
 }
 struct Role:Codable {
     var name:String
@@ -65,11 +71,14 @@ struct Catalog:Codable {
         }
         switch kind {
         case "client":
-            let used=hosts.contains{$0.client==old} || !(clusters[old] ?? []).isEmpty
-            try update(&clients,used:used)
+            try update(&clients,used:false)
             if !old.isEmpty {
                 let previous=clusters.removeValue(forKey:old)
-                if !deleting {clusters[name]=previous}
+                if deleting {
+                    hosts.removeAll{$0.client==old}
+                    return
+                }
+                clusters[name]=previous
                 for i in hosts.indices where hosts[i].client==old {hosts[i].client=name}
             }
         case "cluster":
@@ -104,7 +113,7 @@ struct Host: Codable {
         func matches(_ s:String,_ p:String)->Bool { s.range(of:p,options:.regularExpression) != nil }
         return UUID(uuidString:id) != nil && !name.isEmpty && !client.isEmpty &&
             matches(host,"\\A[A-Za-z0-9:][A-Za-z0-9._:-]{0,252}\\z") &&
-            validUser(user) &&
+            (validUser(user) || (user.isEmpty && credentialID==nil && password==nil)) &&
             (1...65535).contains(Int(port) ?? 0) && port.allSatisfy({$0.isNumber}) &&
             validPassword(password ?? "")
     }
@@ -119,6 +128,7 @@ class Vault {
     var hosts=[Host]()
     var credentials=[Credential]()
     var catalog=Catalog()
+    var history=[Activity]()
     func password(for target:Host)->String? {
         guard let h=hosts.first(where:{$0.id==target.id && $0.host==target.host && $0.user==target.user && $0.port==target.port && $0.credentialID==target.credentialID}) else{return nil}
         guard let id=h.credentialID else{return h.password}
@@ -166,7 +176,8 @@ class Vault {
         var standalone=examples[0]
         standalone.role="Standalone";standalone.cluster=""
         try sample.validate(standalone,others:examples)
-        guard (try? sample.change(kind:"client",old:"Lab 2",name:"",client:"",clustered:false,hosts:&examples))==nil else{throw Failure("in use")}
+        try sample.change(kind:"client",old:"Lab 2",name:"",client:"",clustered:false,hosts:&examples)
+        guard examples.isEmpty,sample.clusters.isEmpty,sample.clients.isEmpty else{throw Failure("cascade")}
         var c=Credential(id:UUID().uuidString,name:"shared",user:"admin",password:UUID().uuidString)
         var linked=record
         linked.id=UUID().uuidString;linked.credentialID=c.id
@@ -185,6 +196,7 @@ class Vault {
         c.user="other"
         try temp.save(temp.hosts,credentials:[c])
         guard temp.password(for:target)==nil else{throw Failure("stale session")}
+        try temp.verifyTransfers()
         bytes[15] ^= 1
         try bytes.write(to:temp.file)
         if (try? temp.load()) != nil {throw Failure("integrity")}
@@ -195,16 +207,19 @@ class Vault {
         let data=try AES.GCM.open(AES.GCM.SealedBox(combined:Data(contentsOf:file)),using:unlock())
         let decoder=JSONDecoder()
         if let legacy=try? decoder.decode([Host].self,from:data) {
-            hosts=legacy;credentials=[];catalog=Catalog(legacy:legacy)
+            hosts=legacy;credentials=[];catalog=Catalog(legacy:legacy);history=[]
         } else {
             let inventory=try decoder.decode(Inventory.self,from:data)
             hosts=inventory.hosts;credentials=inventory.credentials
             catalog=inventory.catalog ?? Catalog(legacy:hosts)
+            history=inventory.history ?? []
         }
     }
-    func save(_ list:[Host],credentials updated:[Credential]?=nil,catalog changed:Catalog?=nil) throws {
+    func save(_ list:[Host],credentials updated:[Credential]?=nil,catalog changed:Catalog?=nil,event:String?=nil) throws {
         let pool=updated ?? credentials
-        var inventory=Inventory(hosts:list,credentials:pool,catalog:changed ?? catalog)
+        var log=history
+        if let event {log.append(Activity(event))}
+        var inventory=Inventory(hosts:list,credentials:pool,catalog:changed ?? catalog,history:log)
         for i in list.indices {
             guard let id=list[i].credentialID else{continue}
             guard let c=pool.first(where:{$0.id==id}) else{throw Failure("Bağlı kimlik bilgisi bulunamadı.")}
@@ -215,7 +230,7 @@ class Vault {
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
         let data=try AES.GCM.seal(JSONEncoder().encode(inventory),using:unlock()).combined!
         try data.write(to:file,options:.atomic)
-        hosts=inventory.hosts;credentials=pool
+        hosts=inventory.hosts;credentials=pool;history=log
         if let changed {catalog=changed}
     }
 }
@@ -294,6 +309,7 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
     var window:NSWindow!,web:WKWebView!
     var sessions=[String:Session]()
     let vault=Vault()
+    var pendingImport:PulseArchive?
     var ready=false
     let testing=CommandLine.arguments.contains("--self-test")
     func applicationDidFinishLaunching(_ notification:Notification){
@@ -366,9 +382,30 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
             case "catalog":
                 guard ready,let kind=args["kind"] as? String,let old=args["old"] as? String,let name=args["name"] as? String else{return}
                 var catalog=vault.catalog,list=vault.hosts
-                if name.isEmpty && !confirm("Kayıt silinsin mi?",old,"Sil"){return}
+                let label=["client":"Müşteri","role":"Rol","cluster":"Cluster"][kind] ?? "Kayıt"
+                var event=old.isEmpty ? "\(label) eklendi: \(name)" : "\(label) düzenlendi: \(old) → \(name)"
+                if kind=="cluster" {event+=" · \(args["client"] as? String ?? "")"}
+                if name.isEmpty {
+                    event="\(label) silindi: \(old)"
+                    var detail=old
+                    if kind=="client" {
+                        let machines=list.filter{$0.client==old}.count,clusters=catalog.clusters[old]?.count ?? 0
+                        detail="\(old) müşterisi kalıcı olarak silinecek."
+                        if machines+clusters>0 {
+                            detail+="\n\nBu müşteriye ait \(machines) makine ve \(clusters) cluster da silinecek. Ortak kimlik bilgileri ve roller korunacak. Açık oturumlar devam edecek.\n\nBu işlem geri alınamaz."
+                            event+=" · \(machines) makine, \(clusters) cluster"
+                        }
+                    } else if kind=="cluster" {event+=" · \(args["client"] as? String ?? "")"}
+                    guard confirm("\(label) silinsin mi?",detail,"Sil") else{return}
+                }
                 try catalog.change(kind:kind,old:old,name:name,client:args["client"] as? String ?? "",clustered:args["clustered"] as? Bool ?? false,hosts:&list)
-                try vault.save(list,catalog:catalog);try refresh();emit("catalogSaved",["kind":kind,"old":old,"name":name])
+                try vault.save(list,catalog:catalog,event:event);try refresh();emit("catalogSaved",["kind":kind,"old":old,"name":name])
+            case "history":
+                guard ready else{return}
+                emit("history",try JSONSerialization.jsonObject(with:JSONEncoder().encode(Array(vault.history.reversed()))))
+            case "export","openImport","applyImport","cancelImport":
+                guard ready else{throw Failure("Kasa kilitli.")}
+                try transfer(op,args)
             case "reveal":
                 guard ready,let token=args["token"] as? String,let c=vault.credentials.first(where:{$0.id==id}) else{return}
                 let context=LAContext()
@@ -399,7 +436,9 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
                     }
                     pool.append(c)
                 }
-                try vault.save(vault.hosts,credentials:pool);try refresh();emit("credentialSaved",id)
+                let action=op=="deleteCredential" ? "silindi" : old==nil ? "eklendi" : "düzenlendi"
+                let label=op=="deleteCredential" ? old?.name : pool.last?.name
+                try vault.save(vault.hosts,credentials:pool,event:"Kimlik bilgisi \(action): \(label ?? "")");try refresh();emit("credentialSaved",id)
             case "save","delete","star":
                 guard ready else{throw Failure("Kasa kilitli. Uygulamayı yeniden açın.")}
                 var list=vault.hosts.filter{$0.id != id}
@@ -412,7 +451,7 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
                         if !(h?.password ?? "").isEmpty {
                             guard confirm("Makineye özel parola silinsin mi?","Bu makine artık \(c.name) kaydını kullanacak.","Değiştir") else{return}
                         }
-                    } else if let h,h.credentialID==nil {
+                    } else if let h,h.credentialID==nil,!h.user.isEmpty {
                         item.user=h.user;item.password=h.password
                     } else {throw Failure("Kimlik bilgisi seçin.")}
                     guard item.valid else{throw Failure("Adres, kullanıcı adı veya port geçersiz.")}
@@ -424,9 +463,12 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
                 else if op=="delete" {
                     guard confirm("Makineyi sil?","Makine ve varsa makineye özel parolası silinir. Açık oturumlar devam eder.","Sil") else{return}
                 }
-                try vault.save(list);try refresh();emit("saved",op)
+                guard let item=op=="delete" ? h : list.last else{return}
+                let action=op=="delete" ? "silindi" : op=="star" ? (item.star ? "favorilere eklendi":"favorilerden çıkarıldı") : h==nil ? "eklendi":"düzenlendi"
+                try vault.save(list,event:"Makine \(action): \(item.client) / \(item.name)");try refresh();emit("saved",op)
             case "start":
                 guard let sid=args["sid"] as? String, sessions[sid]==nil, id.isEmpty || h != nil else{return}
+                if h?.user.isEmpty==true {throw Failure("Önce makineye kimlik bilgisi bağlayın.")}
                 let session=try Session(h,password:h.flatMap{vault.password(for:$0)})
                 sessions[sid]=session
                 session.pump { [weak self,weak session] chunk in

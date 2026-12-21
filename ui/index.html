@@ -61,6 +61,40 @@
 <div class="row"><b>Ayarlar</b><button id="closeSettings">✕</button></div>
 <div class="row"><select class="grow" id="category"><option value="role">Roller</option><option value="client">Müşteriler</option><option value="cluster">Cluster’lar</option></select><button class="primary" id="addEntry">＋ Ekle</button></div>
 <select id="scope" aria-label="Müşteri"></select><div id="entries"></div>
+<div class="row transferActions"><button id="export">↑ Dışa aktar</button><button id="import">↓ İçe aktar</button><button id="history">İşlem geçmişi</button></div>
+</dialog>
+<dialog id="wizard">
+<div class="row"><b id="stepTitle">Dışa aktar</b><button id="closeWizard">✕</button></div>
+<div id="exportMode">
+<label><input type="radio" name="mode" value="all" checked> Tümü</label>
+<p>Tüm müşteriler, cluster’lar, roller, makineler ve kayıtlı parolalar.</p>
+<label><input type="radio" name="mode" value="custom"> Özel</label>
+<p>Kimlik bilgilerini, müşterileri ve makineleri sırayla seçin.</p>
+</div>
+<div id="exportPick" hidden>
+<input type="search" id="pickSearch" placeholder="Ara…">
+<div id="pickRows" class="scrollList"></div>
+<p id="pickCount"></p>
+</div>
+<div id="exportSummary" hidden>
+<p id="exportCounts"></p><p id="unlinked"></p>
+<div class="row"><label>Dosya parolası · isteğe bağlı<input type="password" id="filePassword" autocomplete="new-password"></label>
+<label>Parola tekrar<input type="password" id="fileRepeat" autocomplete="new-password"></label></div>
+<p class="notice" id="exportNotice"></p>
+</div>
+<div class="row"><button id="previous">Geri</button><span class="grow"></span><button class="primary" id="next">İleri</button></div>
+</dialog>
+<dialog id="importReview">
+<div class="row"><b>İçe aktar</b><button id="closeReview">✕</button></div>
+<p id="reviewSummary"></p><div class="scrollList" id="reviewHosts"></div>
+<label>Çakışan kayıtlar<select id="conflict"><option value="keep">Mevcut kayıtları koru</option><option value="update">Mevcut kayıtları güncelle</option><option value="copy">Kopya olarak ekle</option></select></label>
+<p id="conflictHint"></p>
+<div class="row"><span class="notice">Yalnızca güvendiğiniz dosyaları içe aktarın.</span><button id="applyImport" class="primary">İçe aktar</button></div>
+</dialog>
+<dialog id="activity">
+<div class="row"><b>İşlem geçmişi</b><button id="closeActivity">✕</button></div>
+<input type="search" id="activitySearch" placeholder="İşlem veya kayıt ara…">
+<div class="scrollList" id="activityRows"></div>
 </dialog>
 <dialog id="entry"><form id="entryForm">
 <div class="row"><b id="entryTitle"></b><button type="button" id="closeEntry">✕</button></div>
