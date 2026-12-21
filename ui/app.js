@@ -4,6 +4,8 @@ const post=(op,args={})=>webkit.messageHandlers.pulse.postMessage({op,...args})
 window.onerror=(s,f,l)=>post('log',{s:s+' @'+l})
 let hosts=[],client='',edit=null,live=false,side=false,timer
 let credentials=[],selected=null,editingCredential=null
+let catalog={clients:[],roles:[],clusters:{}},entry,revealToken,revealed=false
+const kube='Kubernetes Node'
 const panes=new Map()
 const uuid=()=>crypto.randomUUID()
 function el(tag,text='',cls=''){
@@ -25,14 +27,7 @@ function ask(q,d,yes,fn){
 $('no').onclick=()=>$('ask').close()
 function selectCredential(c){
   selected=c
-  $('choose').textContent=c?`${c.name} · ${c.user}`:'Kayıt seç…'
-  $('manual').hidden=!c
-  $('username').hidden=$('secret').hidden=!!c
-  const f=$('form').elements
-  f.user.disabled=f.password.disabled=f.clear.disabled=!!c
-  const saved=edit?.saved&&!edit.credentialID
-  f.password.placeholder=saved?'Kayıtlı · boş bırakırsanız korunur':'SSH anahtarı veya elle giriş'
-  $('clearbox').hidden=!!c||!saved
+  $('choose').textContent=c?`${c.name} · ${c.user}`:edit&&!edit.credentialID?`Mevcut · ${edit.user}`:'Kayıt seç…'
 }
 function usage(c){return hosts.filter(h=>h.credentialID===c.id).length}
 function renderPool(){
@@ -66,25 +61,118 @@ function credentialEditor(c=null){
   $('credentialEditor').showModal();f.name.focus()
 }
 $('credentials').onclick=$('choose').onclick=openPool
-$('manual').onclick=()=>selectCredential(null)
+function visibility(show){
+  $('secret').type=show?'text':'password'
+  $('eye').setAttribute('aria-pressed',String(show))
+  $('eye').title=show?'Parolayı gizle':'Parolayı göster'
+  $('eye').setAttribute('aria-label',$('eye').title)
+}
+function hidePassword(){
+  if(revealed)$('secret').value=''
+  revealed=false;visibility(false)
+}
+window.hidePassword=hidePassword
+window.addEventListener('blur',hidePassword)
+$('secret').oninput=()=>{revealToken=null;revealed=false}
+$('eye').onclick=()=>{
+  if($('secret').type==='text')return hidePassword()
+  if(!editingCredential||$('secret').value)return visibility(true)
+  revealToken=uuid();post('reveal',{id:editingCredential.id,token:revealToken})
+}
 $('filter').oninput=renderPool
 $('closePool').onclick=()=>$('pool').close()
 $('addCredential').onclick=()=>credentialEditor()
 $('closeCredential').onclick=()=>$('credentialEditor').close()
-$('credentialEditor').onclose=()=>{$('credentialForm').reset();$('toast').hidden=true}
+$('credentialEditor').onclose=()=>{revealToken=null;hidePassword();$('credentialForm').reset();$('toast').hidden=true}
 $('deleteCredential').onclick=()=>post('deleteCredential',{id:editingCredential.id})
 $('credentialForm').onsubmit=e=>{
   e.preventDefault()
   const f=e.target.elements
   post('saveCredential',{id:editingCredential?.id||uuid(),name:f.name.value.trim(),user:f.user.value.trim(),password:f.password.value})
 }
+const fields=$('form').elements
+function options(select,values,value=''){
+  const sorted=[...values].sort((a,b)=>a.localeCompare(b,'tr',{numeric:true}))
+  select.replaceChildren(new Option('Seçin…',''),...sorted.map(x=>new Option(x,x)))
+  select.value=values.includes(value)?value:''
+}
+function clusterNames(customer){
+  return Object.hasOwn(catalog.clusters,customer)?catalog.clusters[customer]:[]
+}
+function renderSettings(){
+  const kind=$('category').value,scope=$('scope').value
+  $('scope').hidden=kind!=='cluster'
+  $('addEntry').disabled=kind==='cluster'&&!scope
+  const names=kind==='role'?catalog.roles.map(r=>r.name):kind==='client'?catalog.clients:clusterNames(scope)
+  $('entries').replaceChildren()
+  for(const name of [...names].sort((a,b)=>a.localeCompare(b,'tr'))){
+    const row=el('div','','row')
+    const count=hosts.filter(h=>h[kind]===name&&(kind!=='cluster'||h.client===scope)).length
+    row.append(el('span',name,'grow'))
+    if(kind==='role'&&catalog.roles.find(r=>r.name===name).clustered)row.append(el('small','Cluster'))
+    row.append(el('small',count+' makine'))
+    if(kind!=='role'||name!==kube)row.append(btn('Düzenle',()=>editEntry(kind,name,scope),''))
+    $('entries').append(row)
+  }
+  if(!names.length)$('entries').append(el('p',kind==='cluster'&&!scope?'Müşteri seçin.':'Henüz kayıt yok.'))
+}
+function editEntry(kind,old='',scope=''){
+  disarm();entry={kind,old,client:scope}
+  const f=$('entryForm').elements
+  $('entryTitle').textContent=({client:'Müşteri',role:'Rol',cluster:'Cluster'})[kind]+(old?' düzenle':' ekle')+(kind==='cluster'?' · '+scope:'')
+  f.name.value=old;f.clustered.checked=!!catalog.roles.find(r=>r.name===old)?.clustered
+  $('supportsCluster').hidden=kind!=='role';$('deleteEntry').hidden=!old
+  $('entry').showModal();f.name.focus()
+}
+$('settings').onclick=()=>{
+  disarm();options($('scope'),catalog.clients,client||catalog.clients[0])
+  renderSettings();$('preferences').showModal()
+}
+$('closeSettings').onclick=()=>$('preferences').close()
+$('category').onchange=$('scope').onchange=renderSettings
+$('addEntry').onclick=()=>editEntry($('category').value,'',$('scope').value)
+$('addClient').onclick=$('newClient').onclick=()=>editEntry('client')
+$('newCluster').onclick=()=>editEntry('cluster','',fields.client.value)
+$('closeEntry').onclick=()=>$('entry').close()
+$('deleteEntry').onclick=()=>post('catalog',{...entry,name:''})
+$('entryForm').onsubmit=e=>{
+  e.preventDefault()
+  const f=e.target.elements,name=f.name.value.trim()
+  if(!name)return toast('Ad girin.')
+  post('catalog',{...entry,name,clustered:f.clustered.checked})
+}
+function suggestNumber(){
+  const type=fields.nodeType.value
+  $('numberField').hidden=fields.nodeNumber.disabled=fields.nodeType.disabled||!type
+  if(fields.nodeNumber.disabled)return
+  const matches=h=>h.client===fields.client.value&&h.cluster===fields.cluster.value&&h.nodeType===type
+  const taken=new Set(hosts.filter(matches).map(h=>h.nodeNumber))
+  let number=0
+  while(taken.has(number))number++
+  fields.nodeNumber.value=edit&&matches(edit)?edit.nodeNumber:number
+}
+function dependentFields(cluster=''){
+  const role=catalog.roles.find(r=>r.name===fields.role.value)
+  const legacy=edit?.cluster&&(edit.role||'Diğer')===fields.role.value&&edit.client===fields.client.value
+  $('clusterField').hidden=fields.cluster.disabled=!role?.clustered&&!legacy
+  fields.cluster.required=!!role?.clustered
+  options(fields.cluster,clusterNames(fields.client.value),cluster)
+  $('newCluster').disabled=!fields.client.value
+  $('typeField').hidden=fields.nodeType.disabled=role?.name!==kube
+  suggestNumber()
+}
+fields.role.onchange=()=>{fields.nodeType.value='';dependentFields()}
+fields.client.onchange=()=>dependentFields()
+fields.cluster.onchange=fields.nodeType.onchange=suggestNumber
 function editor(h=null){
   disarm();edit=h
   $('form').reset()
   $('formtitle').textContent=h?'Makineyi düzenle':'Makine ekle'
-  const fields=$('form').elements
-  for(const k of ['name','client','cluster','role','host','port','user'])
+  for(const k of ['name','host','port','nodeType'])
     fields[k].value=(h||{client,port:22})[k]||''
+  options(fields.client,catalog.clients,h?.client||client)
+  options(fields.role,catalog.roles.map(r=>r.name),h?h.role||'Diğer':'')
+  dependentFields(h?.cluster)
   selectCredential(credentials.find(c=>c.id===h?.credentialID))
   $('remove').hidden=!h
   $('editor').showModal();fields.name.focus()
@@ -93,8 +181,11 @@ $('form').onsubmit=e=>{
   e.preventDefault()
   const obj=Object.fromEntries(new FormData(e.target))
   if(selected){obj.credentialID=selected.id;obj.user=selected.user}
-  for(const k in obj)if(k!=='password')obj[k]=obj[k].trim()
-  post('save',{...obj,id:edit?.id||uuid(),star:edit?.star||false,clear:!!obj.clear})
+  else if(edit&&!edit.credentialID)obj.user=edit.user
+  else return openPool()
+  obj.name=obj.name.trim();obj.host=obj.host.trim();obj.cluster=obj.cluster||''
+  if(obj.nodeType)obj.nodeNumber=Number(obj.nodeNumber)
+  post('save',{...obj,id:edit?.id||uuid(),star:edit?.star||false})
 }
 $('editor').onclose=()=>{$('form').reset();$('toast').hidden=true}
 $('cancel').onclick=()=>$('editor').close()
@@ -105,30 +196,31 @@ $('search').onkeydown=e=>{
   if(e.key==='Enter')document.querySelector('.open')?.click()
   if(e.key==='Escape'){$('search').value='';render();$('search').blur()}
 }
+function roleLabel(h){return h.nodeType?h.nodeType+h.nodeNumber:h.role||'Diğer'}
 function render(){
-  const clients=[...new Set(hosts.map(h=>h.client))].sort()
+  const clients=[...catalog.clients].sort((a,b)=>a.localeCompare(b,'tr'))
   if(!clients.includes(client))client=''
-  $('clients').replaceChildren(...clients.map(x=>new Option(x,x)))
-  $('clusters').replaceChildren(...[...new Set(hosts.map(h=>h.cluster))].map(x=>new Option(x,x)))
   $('tabs').replaceChildren(...['',...clients].map(c=>btn(c||'Tümü',()=>{
     client=c;$('search').value='';disarm();render()
   },client===c?'active':'')))
   $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
   const q=$('search').value.toLowerCase().trim()
   const list=hosts.filter(h=>(!client||h.client===client)&&
-    [h.name,h.host,h.role,h.user,h.cluster,h.client].join(' ').toLowerCase().includes(q))
+    [h.name,h.host,h.role,roleLabel(h),h.user,h.cluster,h.client].join(' ').toLowerCase().includes(q))
     .sort((a,b)=>b.star-a.star||a.name.localeCompare(b.name,'tr'))
   $('count').textContent=list.length
   const inv=$('inventory');inv.replaceChildren()
-  if(!list.length)inv.append(el('p',hosts.length?'Eşleşen makine yok.':'Henüz makine yok. Müşteri ve cluster grupları ilk kayıtta oluşur.'))
+  if(!list.length)inv.append(el('p',hosts.length?'Eşleşen makine yok.':'Önce müşteri ve kimlik bilgisi ekleyin.'))
   const groups=new Map()
   for(const h of list){
-    const key=JSON.stringify([h.client,h.cluster])
+    const key=JSON.stringify([h.client,h.cluster,h.cluster?'':roleLabel(h)])
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push(h)
   }
   for(const group of groups.values()){
-    const h=group[0],title=(client?'':h.client+' / ')+h.cluster
+    const rank=h=>h.nodeType==='master'?0:h.nodeType==='worker'?1:2
+    group.sort((a,b)=>rank(a)-rank(b)||(a.nodeNumber??0)-(b.nodeNumber??0))
+    const h=group[0],title=(client?'':h.client+' / ')+(h.cluster||roleLabel(h))
     const box=el('details'),sum=el('summary',title)
     box.open=true
     sum.prepend(btn('▷ '+group.length,e=>{
@@ -139,7 +231,9 @@ function render(){
     for(const m of group){
       const row=el('div','','machine')
       const link=btn('',()=>start(m),'open plain',m.user+'@'+m.host+':'+m.port+' · '+m.role)
-      link.append(el('strong',m.name),el('span',m.host+(m.role?' · '+m.role:''),'meta'))
+      const label=el('strong',roleLabel(m))
+      label.append(el('span',m.name));link.title=m.name+' · '+link.title
+      link.append(label,el('span',m.host,'meta'))
       row.append(btn(m.star?'★':'☆',()=>post('star',{id:m.id}),m.star?'plain star':'plain','Favori'),link,
         btn('⧉',()=>{post('copy',{s:m.host});toast('Adres kopyalandı')},'plain','IP kopyala'),
         btn('•••',()=>editor(m),'plain','Düzenle'))
@@ -153,15 +247,35 @@ function render(){
   function card(icon,title,desc,fn){
     const c=btn('',fn,'card');c.append(el('em',icon),el('strong',title),el('p',desc));$('quick').append(c)
   }
-  if(list.length)list.slice(0,6).forEach(h=>card(h.star?'★':'›_',h.name,h.client+' / '+h.cluster+' · '+h.host,()=>start(h)))
+  if(list.length)list.slice(0,6).forEach(h=>card(h.star?'★':'›_',h.name,h.client+' / '+(h.cluster||roleLabel(h))+' · '+h.host,()=>start(h)))
   else {
-    card('⌘ N','SSH bağlantısı','Müşteri ve cluster ile kaydet.',()=>editor())
+    card('⌘ N','SSH bağlantısı','Müşteri ve rol seçerek kaydet.',()=>editor())
     card('⌘ T','Yerel terminal','Mac üzerinde zsh aç.',()=>start())
     card('◎','Ortak yazma','Üç yerel oturumla dene.',lab)
   }
 }
 function active(){return [...panes.values()].filter(p=>!p.ended&&p.check.checked)}
+function selection(){
+  const n=panes.size,count=[...panes.values()].filter(p=>p.check.checked).length
+  $('total').textContent=n+' panel'+(count?' · '+count+' seçili':'')
+  $('selectAll').hidden=$('closeSelected').hidden=!n
+  $('selectAll').textContent=count===n?'Seçimi kaldır':'Tümünü seç'
+  $('closeSelected').disabled=!count
+}
+$('selectAll').onclick=()=>{
+  const value=[...panes.values()].some(p=>!p.check.checked)
+  for(const p of panes.values())p.check.checked=value
+  disarm()
+}
+$('closeSelected').onclick=()=>{
+  disarm()
+  const list=[...panes.values()].filter(p=>p.check.checked)
+  if(list.length)ask(`${list.length} panel kapatılsın mı?`,list.map(p=>p.label).join('\n'),'Kapat',()=>{
+    for(const p of list)if(panes.has(p.id))p.close()
+  })
+}
 function disarm(){
+  selection()
   live=false
   $('warning').hidden=true;$('cast').classList.remove('live');$('cast').textContent='◎　Ortak yaz'
   for(const p of panes.values()){p.box.classList.remove('live');p.key.disabled=false}
@@ -183,10 +297,19 @@ $('cast').onclick=()=>{
 function arrange(){
   const n=panes.size
   $('grid').hidden=!n;$('home').hidden=!!n
-  $('total').textContent=n+' panel'
+  selection()
   $('grid').style.gridTemplateColumns='repeat('+(side?n:n===1?1:n>4?3:2)+',minmax('+(side?'280px':'0')+',1fr))'
   for(const p of panes.values())p.box.style.gridColumn=''
   if(!side&&n===3)[...panes.values()][2].box.style.gridColumn='1/-1'
+}
+function passwordPrompt(term){
+  const buffer=term.buffer.active
+  let index=buffer.baseY+buffer.cursorY,line=buffer.getLine(index)
+  let text=line?.translateToString(true)||''
+  while(line?.isWrapped&&index>0&&text.length<512){
+    line=buffer.getLine(--index);text=(line?.translateToString(true)||'')+text
+  }
+  return /(?:password|parola|şifre|passwort|contraseña|mot de passe|\[sudo\]).*[:：]\s*$/iu.test(text)
 }
 $('layout').onclick=()=>{side=!side;arrange()}
 let seq=0
@@ -195,13 +318,17 @@ function start(h=null){
   const id=uuid(),box=el('div','','pane'),bar=el('div','','bar'),area=el('div','','term')
   const label=h?h.client+' / '+h.name+' · '+h.user+'@'+h.host+':'+h.port:'Yerel · zsh '+(++seq)
   const check=el('input');check.type='checkbox';check.title='Ortak yazma hedefi';check.onchange=disarm
-  const key=btn('Parola',()=>{if(!live)post('password',{id})},'plain','SSH istemine kayıtlı parolayı gönder')
+  const key=btn('Parola',()=>{
+    if(live||p.ended)return
+    if(!passwordPrompt(term))return toast('Bu panelde parola istemini bekleyin.')
+    post('password',{id})
+  },'plain','Parolayı yalnızca bu terminale gönder')
   key.hidden=!h?.saved
   const title=el('span',label);title.title=label
   const term=new Terminal({fontFamily:'Menlo, monospace',fontSize:13,lineHeight:1.16,cursorBlink:true,scrollback:5000,theme:{background:'#090e13',foreground:'#d7e5eb',cursor:'#51efbd',green:'#56e5ae',blue:'#71aef4',selectionBackground:'#265450'}})
   const fit=new FitAddon.FitAddon()
   const observer=new ResizeObserver(()=>{if(area.clientWidth>40&&area.clientHeight>40)fit.fit()})
-  const p={id,box,check,term,label,key,title}
+  const p={id,box,check,term,label,key,title,close}
   panes.set(id,p)
   function close(){
     disarm();post('stop',{id});observer.disconnect();term.dispose();panes.delete(id);box.remove();arrange()
@@ -234,7 +361,7 @@ function start(h=null){
   observer.observe(area);fit.fit();term.focus()
   return p
 }
-function lab(){for(let i=0;i<3;i++)start().check.checked=true;toast('Üç yerel terminal seçildi. “Ortak yaz” ile yayını başlatın.')}
+function lab(){for(let i=0;i<3;i++)start().check.checked=true;selection();toast('Üç yerel terminal seçildi. “Ortak yaz” ile yayını başlatın.')}
 $('local').onclick=()=>start();$('lab').onclick=lab
 document.addEventListener('keydown',e=>{
   if(!e.metaKey||document.querySelector('dialog[open]'))return
@@ -249,6 +376,25 @@ document.addEventListener('keydown',e=>{
 },true)
 window.receive=(type,data)=>{
   switch(type){
+    case 'catalog':catalog=data;break
+    case 'catalogSaved':{
+      $('entry').close()
+      const {kind,name,old}=data
+      if($('editor').open){
+        if(kind==='client')options(fields.client,catalog.clients,name)
+        dependentFields(kind==='cluster'?name:'')
+      }else if($('preferences').open){
+        options($('scope'),catalog.clients,kind==='client'?name:$('scope').value)
+        renderSettings()
+      }
+      if(kind==='client'&&!$('editor').open&&(!old||!client)){client=name;render()}
+      break
+    }
+    case 'revealed':
+      if(data.token===revealToken&&$('credentialEditor').open&&document.hasFocus()){
+        revealToken=null;revealed=true;$('secret').value=data.password;visibility(true)
+      }
+      break
     case 'credentials':credentials=data.sort((a,b)=>a.name.localeCompare(b.name,'tr'));break
     case 'credentialSaved':{
       $('credentialEditor').close()
@@ -267,7 +413,7 @@ window.receive=(type,data)=>{
     case 'out':panes.get(data[0])?.term.write(Uint8Array.from(atob(data[1]),c=>c.charCodeAt(0)));break
     case 'end':{
       const p=panes.get(data);if(!p)return
-      disarm();p.ended=true;p.check.disabled=true;p.key.hidden=true;p.retry.hidden=false
+      disarm();p.ended=true;p.key.hidden=true;p.retry.hidden=false
       p.title.textContent='Bitti · '+p.label;p.term.writeln('\r\n[Oturum kapandı]');break
     }
     case 'test':test();break
@@ -295,19 +441,35 @@ function globe(){
 function clock(){$('time').textContent=new Date().toLocaleTimeString('tr-TR')}
 clock();setInterval(clock,1000);globe();render();arrange();post('init')
 function test(){
+  const mock=text=>({buffer:{active:{baseY:0,cursorY:0,getLine:()=>({translateToString:()=>text})}}})
+  if(!passwordPrompt(mock('[sudo] password for test: '))||passwordPrompt(mock('test@server:~$ ')))throw Error('password prompt')
+  credentialEditor()
+  $('secret').value='fixture';$('eye').click()
+  if($('secret').type!=='text')throw Error('show password')
+  hidePassword()
+  if($('secret').type!=='password')throw Error('hide password')
+  $('credentialEditor').close()
   const fixture={id:uuid(),name:'test',client:'Lab',cluster:'Demo',role:'web',host:'example.test',user:'test',port:'22',saved:true}
+  catalog={clients:['Lab'],roles:[{name:'web',clustered:false},{name:kube,clustered:true}],clusters:{Lab:['Demo']}}
   hosts=[fixture];render()
   editor(fixture)
   if(!$('form').elements.host.value || !document.querySelector('.open'))throw Error('editor')
   credentials=[{id:uuid(),user:'admin',name:'Lab admin'}]
   $('choose').click();$('records').querySelector('button').click()
   if(selected!==credentials[0]||new FormData($('form')).has('password'))throw Error('selection')
-  $('manual').click()
-  if(selected||$('form').elements.user.disabled||$('clearbox').hidden)throw Error('manual')
+  fields.role.value=kube;fields.role.onchange();fields.cluster.value='Demo'
+  fields.nodeType.value='worker';suggestNumber()
+  if(fields.nodeNumber.value!=='0'||fields.nodeNumber.disabled)throw Error('node')
+  fields.role.value='web';fields.role.onchange()
+  if(!fields.nodeNumber.disabled)throw Error('standalone')
   credentials=[]
   $('cancel').click()
   hosts=[];render()
   lab()
+  $('selectAll').click()
+  if(active().length)throw Error('deselect')
+  $('selectAll').click()
+  if(active().length!==3)throw Error('select')
   $('cast').click();$('yes').click()
   const a=[...panes.values()]
   a[0].term.input("printf 'PULSE_%d\\n' 347\r")
@@ -316,6 +478,10 @@ function test(){
       const b=p.term.buffer.active
       for(let i=0;i<b.length;i++)if(b.getLine(i).translateToString(true).includes('PULSE_347'))return true
       return false
-    }))post('pass')
+    })){
+      $('closeSelected').click();$('yes').click()
+      if(panes.size||live)throw Error('close selected')
+      post('pass')
+    }
   },250)
 }

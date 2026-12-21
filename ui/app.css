@@ -6,7 +6,7 @@ header,.row,footer,.brand,nav,#finder,.bar{display:flex;align-items:center;gap:1
 header{height:76px;padding:16px 22px 0 88px;border-bottom:1px solid var(--line);background:#0e1319}
 .brand{width:175px;color:var(--mint);font-size:19px;font-weight:900;letter-spacing:4px}
 nav{overflow:auto;flex:1;height:100%;gap:4px}
-button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:#161e26;padding:9px 13px;outline:none}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:#161e26;padding:9px 13px;outline:none}
 button{cursor:pointer;white-space:nowrap;font-weight:500;font-size:13px}
 button:hover{background:#23313c;color:white}
 button:focus-visible,input:focus{border-color:var(--mint)}
@@ -68,7 +68,23 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 form .row{grid-column:1/-1}
 label{color:#a9bac6;font-size:13px}
 label input:not([type=checkbox]){margin-top:7px;width:100%;color:white;background:#090e13}
-#remove,#deleteCredential{color:#ff9185}
+#remove,#deleteCredential,#deleteEntry,#closeSelected{color:#ff9185}
+.picker,.toolbar{display:flex;gap:6px}
+.picker,select,#preferences .row{margin-top:8px}
+.picker>*,select,form>*{min-width:0}
+.picker input,.picker select{flex:1;margin:0;background:#090e13}
+select{width:100%;height:36px;padding:0 8px;background:#090e13}
+select:focus{border-color:var(--mint)}
+#entries{max-height:45vh;overflow:auto;margin-top:14px}
+#entries .row{border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+#entries span{min-width:0}
+#category{margin:0}
+#eye[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
+.open strong span{font-size:11px;font-weight:400;color:#a9bac6;margin-left:6px}
+.toolbar{flex-wrap:wrap}
+.toolbar button{padding:8px 10px}
+button:disabled{opacity:.48;cursor:default}
+@media(max-width:1100px){#title{display:none}.toolbar{padding:10px}.toolbar button{padding:7px}}
 #deleteCredential:disabled{opacity:.45;cursor:not-allowed}
 .wide{grid-column:1/-1}
 #choose,#records strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}

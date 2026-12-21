@@ -74,21 +74,33 @@ Bu sürüm yerel imzalıdır. Apple Developer ID imzası ve noter onayı bulunma
 
 ## İlk bağlantı
 
-1. ⌘N ile ad, müşteri, cluster ve adresi girin. **Kayıt seç…** ile ortak bir kimlik bilgisi seçin veya kullanıcı adını elle girin. Elle girişte parola isteğe bağlıdır.
+1. **Müşteri ekle** ile müşteriyi oluşturun. ⌘N ile makine adı ve adresini girin, müşteri ve rolü seçin. **Kayıt seç…** ile ortak bir kimlik bilgisi seçin veya oluşturun.
 2. Sol listeden makineye tıklayın. SSH ilk bağlantıda anahtar izi sorarsa onaylamadan önce sunucu yöneticisinden doğrulayın.
-3. OpenSSH, mevcut SSH yapılandırmanızı ve anahtarlarınızı kullanır. SSH parola istediğinde panel başlığındaki **Parola** düğmesi kayıtlı parolayı yalnız o oturuma yollar. İstemin doğru makineye ait olduğunu kontrol edin. Düğme yalnızca terminal yankısı kapalı ve satır modu açıkken çalışır. Bu kontrol istemin kimliğini doğrulayamaz.
+3. OpenSSH mevcut SSH yapılandırmanızı ve anahtarlarınızı kullanır. İlk iki dakika içinde kayıtla eşleşen standart SSH parola istemine Pulse bir kez otomatik yanıt verir. Başarısız denemelerde, farklı istemlerde, ek doğrulama veya anahtar parolası gerektiğinde terminalde elle giriş yapın.
 4. ⌘K ile arayın. Enter ilk sonucu açar. Yıldız favoriye ekler, ⧉ adresi kopyalar, ••• kaydı düzenler. Müşteri sekmeleri envanteri filtreler. Açık terminaller sekme değişiminde görünür kalır.
 5. Cluster yanındaki ▷ ile filtreye uyan makineleri topluca açın. **Düzen** ile ızgara ve yan yana görünüm arasında geçin. ⌘T yeni yerel zsh açar. Paneli × ile kapatın. ⌘W ana pencereyi kapatır.
+
+## Müşteriler, roller ve cluster’lar
+
+**Ayarlar** içinden müşterileri, rolleri ve müşteriye bağlı cluster’ları yönetin. Yeni rol oluştururken **Cluster’a bağlı rol** seçeneğini işaretlerseniz makine formunda cluster seçimi gerekir. Müşteri ve cluster alanlarının yanındaki **＋** ile formdan ayrılmadan kayıt ekleyebilirsiniz. Ad değişikliği bağlı makineleri de günceller. Kullanımdaki kayıtlar silinemez.
+
+**Kubernetes Node** sistem rolünde cluster, Master veya Worker ve node numarası seçin. Pulse sıfırdan başlayarak aynı cluster ve node tipi için ilk boş numarayı önerir. Envanterde önce master’lar, sonra worker’lar numara sırasıyla görünür. Cluster’a bağlı olmayan makineler rol altında listelenir.
 
 ## Kimlik bilgileri
 
 Sol menüde **Kimlik bilgileri → Yeni kayıt** ile bir kayıt adı, SSH kullanıcı adı ve parola kaydedin. Liste tüm müşteriler için ortaktır. Makine eklerken veya düzenlerken **Kayıt seç…** ile ad ya da kullanıcı adına göre arayın. Buradan da yeni kayıt oluşturabilirsiniz. Yeni kayıt hemen kasaya kaydedilir; makineyle bağlantısı makineyi kaydettiğinizde kurulur.
 
-**Düzenle** ile yapılan değişiklikler bağlı tüm makinelerde geçerli olur. Bu işlem sunucudaki parolayı değiştirmez. Kullanıcı adını değiştirdiyseniz açık SSH oturumlarına yeniden bağlanın. Kullanımdaki bir kaydı silmek için önce ilgili makinelerde **Elle gir** seçeneğine geçin veya başka bir kayıt seçin.
+Göz düğmesi yazdığınız parolayı gösterir veya gizler. Kayıtlı parolayı görmek için düzenleme ekranında parola alanı boşken göz düğmesine basın ve Touch ID veya Mac parolasıyla doğrulayın. Pulse odağı kaybedince parola gizlenir.
+
+**Düzenle** ile yapılan değişiklikler bağlı tüm makinelerde geçerli olur. Bu işlem sunucudaki parolayı değiştirmez. Kullanıcı adını değiştirdiyseniz açık SSH oturumlarına yeniden bağlanın. Kullanımdaki bir kaydı silmek için önce ilgili makinelerde başka bir kayıt seçin.
+
+`sudo` parola istediğinde ortak yazmayı durdurun ve doğru panelde **Parola** düğmesine basın. Parola yalnız o oturuma, ek onay olmadan gönderilir. Pulse yaygın parola istemlerini tanır ancak istemin kaynağını doğrulayamaz. Tanımadığınız bir isteme parola göndermeyin.
 
 Mevcut makineler kendi giriş bilgilerini korur. İlk kayıtta kasa yeni biçime geçer; eski Pulse sürümleri bu biçimi açamaz.
 
-## Ortak yazma
+## Terminal seçimi ve ortak yazma
+
+**Tümünü seç** ile tüm panelleri, sol üst kutularla tek tek panelleri seçin. **Seçilenleri kapat** ile listeyi bir kez onaylayarak topluca kapatın. **Seçimi kaldır** tüm kutuları temizler.
 
 Ana ekrandan **3 terminal aç** ile üç yerel oturum deneyebilirsiniz. SSH oturumlarında önce tek tek oturum açın. Hedef panellerin sol üst kutularını işaretleyin, **Ortak yaz** veya ⌘⇧B ile listeyi doğrulayın. Seçili bir panelde `hostname` yazın ve Enter'a basın. Her terminal çıktıyı ayrı gösterir. ⌘⇧B ile durdurun.
 

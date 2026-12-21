@@ -9,11 +9,13 @@
 <div class="row"><b>Envanter</b><small id="count"></small></div>
 <div id="finder"><span>⌕</span><input id="search" placeholder="Makine, IP, rol ara"><kbd>⌘ K</kbd></div>
 <section id="inventory"></section>
-<button id="credentials">Kimlik bilgileri</button>
+<button id="addClient">＋ Müşteri ekle</button>
+<div class="row"><button class="grow" id="credentials">Kimlik bilgileri</button><button id="settings">Ayarlar</button></div>
 <button id="local">＋　Yerel terminal <kbd>⌘ T</kbd></button>
 </aside>
 <main>
 <div class="row toolbar"><b id="title">Çalışma alanı</b><small id="total"></small><div class="grow"></div>
+<button id="selectAll" hidden>Tümünü seç</button><button id="closeSelected" hidden>Seçilenleri kapat</button>
 <button id="layout" title="Izgara veya yan yana">▥　Düzen</button>
 <button id="cast">◎　Ortak yaz</button></div>
 <div id="warning" hidden></div>
@@ -31,16 +33,15 @@
 <dialog id="editor"><form id="form" autocomplete="off">
 <div class="row"><b id="formtitle"></b><button type="button" id="cancel">✕</button></div>
 <label>Makine adı<input required name="name" maxlength="64" placeholder="web-prod-01"></label>
-<label>Rol<input name="role" maxlength="64" placeholder="Nginx · Web"></label>
-<label>Müşteri<input required name="client" list="clients" maxlength="60" placeholder="Firma adı"></label>
-<label>Cluster<input required name="cluster" list="clusters" maxlength="60" placeholder="Production"></label>
+<div><label for="clients">Müşteri</label><div class="picker"><select required name="client" id="clients"></select><button type="button" id="newClient" title="Müşteri ekle">＋</button></div></div>
 <label>IP adresi veya sunucu adı<input required name="host" placeholder="10.0.1.12"></label>
 <label>SSH portu<input type="number" min="1" max="65535" name="port" required></label>
-<div class="row"><label for="choose">Kimlik bilgileri</label><button type="button" class="grow" id="choose"></button><button type="button" id="manual">Elle gir</button></div>
-<label id="username">Kullanıcı<input required name="user" placeholder="admin"></label>
-<label id="secret">Parola · isteğe bağlı<input name="password" type="password" autocomplete="new-password"></label>
-<datalist id="clients"></datalist><datalist id="clusters"></datalist>
-<div class="row"><label id="clearbox"><input type="checkbox" name="clear"> Kayıtlı parolayı sil</label>
+<label>Rol<select name="role" id="roles" required></select></label>
+<div id="clusterField" hidden><label for="clusters">Cluster</label><div class="picker"><select required name="cluster" id="clusters"></select><button type="button" id="newCluster" title="Cluster ekle">＋</button></div></div>
+<label id="typeField" hidden>Node tipi<select name="nodeType" required><option value="">Seçin…</option><option value="master">Master</option><option value="worker">Worker</option></select></label>
+<label id="numberField" hidden>Node numarası<input type="number" required name="nodeNumber" min="0" max="999999"></label>
+<div class="row"><label for="choose">Kimlik bilgileri</label><button type="button" class="grow" id="choose"></button></div>
+<div class="row">
 <span class="grow"></span><button type="button" id="remove">Sil</button><button class="primary">Kaydet</button></div>
 </form></dialog>
 <dialog id="pool">
@@ -53,8 +54,19 @@
 <div class="row"><b class="grow" id="credentialTitle"></b><button type="button" id="closeCredential">✕</button></div>
 <label class="wide">Kayıt adı<input required name="name" maxlength="64" placeholder="Production Root"></label>
 <label>Kullanıcı<input required name="user" maxlength="128" placeholder="root"></label>
-<label>Parola<input type="password" name="password" autocomplete="new-password"></label>
+<div><label for="secret">Parola</label><div class="picker"><input id="secret" type="password" name="password" autocomplete="new-password" spellcheck="false"><button type="button" id="eye" title="Parolayı göster" aria-label="Parolayı göster">👁</button></div></div>
 <div class="row"><span class="grow" id="usage"></span><button type="button" id="deleteCredential">Sil</button><button class="primary">Kaydet</button></div>
+</form></dialog>
+<dialog id="preferences">
+<div class="row"><b>Ayarlar</b><button id="closeSettings">✕</button></div>
+<div class="row"><select class="grow" id="category"><option value="role">Roller</option><option value="client">Müşteriler</option><option value="cluster">Cluster’lar</option></select><button class="primary" id="addEntry">＋ Ekle</button></div>
+<select id="scope" aria-label="Müşteri"></select><div id="entries"></div>
+</dialog>
+<dialog id="entry"><form id="entryForm">
+<div class="row"><b id="entryTitle"></b><button type="button" id="closeEntry">✕</button></div>
+<label class="wide">Ad<input name="name" required maxlength="64"></label>
+<label class="wide" id="supportsCluster"><input name="clustered" type="checkbox"> Cluster’a bağlı rol</label>
+<div class="row"><button type="button" id="deleteEntry">Sil</button><span class="grow"></span><button class="primary">Kaydet</button></div>
 </form></dialog>
 <dialog id="ask"><b id="question"></b><p id="detail"></p><div class="row"><button id="no">İptal</button><button id="yes"></button></div></dialog>
 <div id="toast" hidden></div></body></html>
