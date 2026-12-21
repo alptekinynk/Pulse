@@ -38,15 +38,14 @@ function renderPool(){
     const row=el('div','','row'),info=el('div','','grow')
     info.append(el('strong',c.name),el('span',`${c.user} · ${usage(c)} makine`))
     row.append(info)
-    if($('editor').open)row.append(btn('Seç',()=>{selectCredential(c);$('pool').close()},'primary'))
-    else row.append(btn('Düzenle',()=>credentialEditor(c),''))
+    row.append(btn('Seç',()=>{selectCredential(c);$('pool').close()},'primary'))
     list.append(row)
   }
   if(!list.childElementCount)list.append(el('p',credentials.length?'Eşleşen kayıt yok.':'Henüz kayıt yok. “Yeni kayıt” ile başlayın.'))
 }
 function openPool(){
   disarm()
-  $('poolTitle').textContent=$('editor').open?'Kimlik bilgisi seç':'Kimlik bilgileri'
+  $('poolTitle').textContent='Kimlik bilgisi seç'
   $('filter').value='';renderPool();$('pool').showModal();$('filter').focus()
 }
 function credentialEditor(c=null){
@@ -60,7 +59,7 @@ function credentialEditor(c=null){
   $('deleteCredential').hidden=!c;$('deleteCredential').disabled=count>0
   $('credentialEditor').showModal();f.name.focus()
 }
-$('credentials').onclick=$('choose').onclick=openPool
+$('choose').onclick=openPool
 function visibility(show){
   $('secret').type=show?'text':'password'
   $('eye').setAttribute('aria-pressed',String(show))
@@ -99,22 +98,78 @@ function options(select,values,value=''){
 function clusterNames(customer){
   return Object.hasOwn(catalog.clusters,customer)?catalog.clusters[customer]:[]
 }
+const settingTabs=[...$('settingTabs').querySelectorAll('[role=tab]')]
+const settingTypes={
+  client:{add:'Müşteri ekle',search:'Müşteri ara…',columns:['Müşteri','Cluster','Makine']},
+  credential:{add:'Kimlik bilgisi ekle',search:'Kayıt adı veya kullanıcı ara…',columns:['Kayıt adı','Kullanıcı','Makine']},
+  role:{add:'Rol ekle',search:'Rol ara…',columns:['Rol','Tür','Makine']},
+  cluster:{add:'Cluster ekle',search:'Cluster ara…',columns:['Cluster','Müşteri','Makine']}
+}
+let settingsKind='client',previousFocus,settingsClient
+function showSettingsTab(tab){
+  settingsKind=tab.dataset.kind
+  for(const item of settingTabs){
+    item.setAttribute('aria-selected',String(item===tab))
+    item.tabIndex=item===tab?0:-1
+  }
+  $('settingsPanel').setAttribute('aria-labelledby',tab.id)
+  $('settingsTitle').textContent=tab.textContent
+  $('transferActions').hidden=settingsKind!=='transfer'
+  $('activity').hidden=settingsKind!=='history'
+  const type=settingTypes[settingsKind]
+  $('entries').hidden=$('addEntry').hidden=$('settingFilters').hidden=!type
+  if(type){
+    $('addEntry').textContent='＋ '+type.add
+    $('entrySearch').value='';$('entrySearch').placeholder=type.search
+    const row=el('tr')
+    for(const text of [...type.columns,'İşlem'])row.append(el('th',text))
+    $('entryHead').replaceChildren(row)
+    renderSettings()
+  }else if(settingsKind==='history'){
+    $('activityRows').replaceChildren();$('activitySearch').value=''
+    post('history')
+  }
+}
+for(const tab of settingTabs){
+  tab.setAttribute('aria-controls','settingsPanel')
+  tab.onclick=()=>showSettingsTab(tab)
+  tab.onkeydown=e=>{
+    const index=settingTabs.indexOf(tab),n=settingTabs.length
+    const next={ArrowDown:(index+1)%n,ArrowUp:(index+n-1)%n,Home:0,End:n-1}[e.key]
+    if(next===undefined)return
+    e.preventDefault();settingTabs[next].focus();showSettingsTab(settingTabs[next])
+  }
+}
 function renderSettings(){
-  const kind=$('category').value,scope=$('scope').value
+  const kind=settingsKind,scope=$('scope').value
+  if(!settingTypes[kind])return
   $('scope').hidden=kind!=='cluster'
   $('addEntry').disabled=kind==='cluster'&&!scope
-  const names=kind==='role'?catalog.roles.map(r=>r.name):kind==='client'?catalog.clients:clusterNames(scope)
-  $('entries').replaceChildren()
-  for(const name of [...names].sort((a,b)=>a.localeCompare(b,'tr'))){
-    const row=el('div','','row')
-    const count=hosts.filter(h=>h[kind]===name&&(kind!=='cluster'||h.client===scope)).length
-    row.append(el('span',name,'grow'))
-    if(kind==='role'&&catalog.roles.find(r=>r.name===name).clustered)row.append(el('small','Cluster'))
-    row.append(el('small',count+' makine'))
-    if(kind!=='role'||name!==kube)row.append(btn('Düzenle',()=>editEntry(kind,name,scope),''))
-    $('entries').append(row)
+  const items=kind==='credential'?credentials:kind==='role'?catalog.roles:
+    (kind==='client'?catalog.clients:clusterNames(scope)).map(name=>({name}))
+  const q=$('entrySearch').value.trim().toLocaleLowerCase('tr')
+  const counts=new Map()
+  for(const h of hosts){
+    if(kind==='cluster'&&h.client!==scope)continue
+    const key=kind==='credential'?h.credentialID:h[kind]
+    counts.set(key,(counts.get(key)||0)+1)
   }
-  if(!names.length)$('entries').append(el('p',kind==='cluster'&&!scope?'Müşteri seçin.':'Henüz kayıt yok.'))
+  const body=$('entryBody')
+  body.replaceChildren()
+  for(const item of [...items].sort((a,b)=>a.name.localeCompare(b.name,'tr',{numeric:true}))){
+    const name=item.name
+    if(!(name+' '+(item.user||'')).toLocaleLowerCase('tr').includes(q))continue
+    const detail=kind==='credential'?item.user:kind==='client'?clusterNames(name).length:
+      kind==='role'?(item.clustered?'Cluster':'Bağımsız'):scope
+    const row=el('tr'),action=el('td')
+    if(kind==='role'&&name===kube)action.append(el('small','Sistem'))
+    else action.append(btn('Düzenle',()=>kind==='credential'?credentialEditor(item):editEntry(kind,name,scope),''))
+    row.append(el('td',name),el('td',detail),el('td',counts.get(item.id||name)||0),action)
+    body.append(row)
+  }
+  $('emptyEntries').hidden=!!body.childElementCount
+  $('emptyEntries').textContent=kind==='cluster'&&!scope?'Önce bir müşteri seçin.':q?'Eşleşen kayıt yok.':'Henüz kayıt yok.'
+  $('entries').scrollTop=0
 }
 function editEntry(kind,old='',scope=''){
   disarm();entry={kind,old,client:scope}
@@ -125,13 +180,25 @@ function editEntry(kind,old='',scope=''){
   $('entry').showModal();f.name.focus()
 }
 $('settings').onclick=()=>{
+  previousFocus=document.activeElement
+  settingsClient=client
   disarm();options($('scope'),catalog.clients,client||catalog.clients[0])
-  renderSettings();$('preferences').showModal()
+  $('body').hidden=$('tabs').hidden=$('new').hidden=true
+  $('preferences').hidden=$('closeSettings').hidden=false
+  $('shortcut').textContent='Esc　Bağlantılara dön'
+  showSettingsTab($('clientTab'));$('clientTab').focus()
 }
-$('closeSettings').onclick=()=>$('preferences').close()
-$('category').onchange=$('scope').onchange=renderSettings
-$('addEntry').onclick=()=>editEntry($('category').value,'',$('scope').value)
-$('addClient').onclick=$('newClient').onclick=()=>editEntry('client')
+$('closeSettings').onclick=()=>{
+  $('body').hidden=$('tabs').hidden=$('new').hidden=false
+  $('preferences').hidden=$('closeSettings').hidden=true
+  $('shortcut').textContent='⌘ N　Makine ekle'
+  $('tabs').querySelector('.active')?.scrollIntoView({block:'nearest',inline:'nearest'})
+  if(previousFocus?.isConnected&&previousFocus!==document.body)previousFocus.focus()
+  else $('settings').focus()
+}
+$('entrySearch').oninput=$('scope').onchange=renderSettings
+$('addEntry').onclick=()=>settingsKind==='credential'?credentialEditor():editEntry(settingsKind,'',$('scope').value)
+$('newClient').onclick=()=>editEntry('client')
 $('newCluster').onclick=()=>editEntry('cluster','',fields.client.value)
 $('closeEntry').onclick=()=>$('entry').close()
 $('deleteEntry').onclick=()=>post('catalog',{...entry,name:''})
@@ -367,8 +434,14 @@ function start(h=null){
 function lab(){for(let i=0;i<3;i++)start().check.checked=true;selection();toast('Üç yerel terminal seçildi. “Ortak yaz” ile yayını başlatın.')}
 $('local').onclick=()=>start();$('lab').onclick=lab
 document.addEventListener('keydown',e=>{
-  if(!e.metaKey||document.querySelector('dialog[open]'))return
+  if(document.querySelector('dialog[open]'))return
+  if(!$('preferences').hidden){
+    if(e.key==='Escape'){e.preventDefault();$('closeSettings').click()}
+    return
+  }
+  if(!e.metaKey)return
   switch(e.key.toLowerCase()){
+    case ',':$('settings').click();break
     case 'n':editor();break
     case 'k':$('search').focus();$('search').select();break
     case 't':start();break
@@ -477,8 +550,6 @@ $('conflict').onchange=()=>{
     copy:'Çakışan müşteriler ve kimlik bilgileri yeni adlarla eklenir.'
   }[$('conflict').value]
 }
-$('history').onclick=()=>post('history')
-$('closeActivity').onclick=()=>$('activity').close()
 $('activitySearch').oninput=()=>{
   const q=$('activitySearch').value.trim().toLowerCase(),rows=$('activityRows')
   rows.replaceChildren()
@@ -493,8 +564,7 @@ $('activitySearch').oninput=()=>{
 window.receive=(type,data)=>{
   switch(type){
     case 'history':
-      activity=data;$('activitySearch').value='';$('activitySearch').oninput()
-      $('activity').showModal();break
+      activity=data;$('activitySearch').oninput();break
     case 'exported':
       $('wizard').close();toast('Dışa aktarıldı: '+data);break
     case 'importPreview':
@@ -502,8 +572,9 @@ window.receive=(type,data)=>{
       $('reviewHosts').replaceChildren(...data.machines.map(text=>el('div',text)))
       $('conflict').value='keep';$('conflict').onchange();$('importReview').showModal();break
     case 'imported':
-      $('importReview').close();$('preferences').close()
-      client='';$('search').value='';render();toast(data);break
+      $('importReview').close()
+      options($('scope'),catalog.clients,$('scope').value||catalog.clients[0])
+      toast(data);break
     case 'catalog':catalog=data;break
     case 'catalogSaved':{
       $('entry').close()
@@ -511,11 +582,14 @@ window.receive=(type,data)=>{
       if($('editor').open){
         if(kind==='client')options(fields.client,catalog.clients,name)
         dependentFields(kind==='cluster'?name:'')
-      }else if($('preferences').open){
-        options($('scope'),catalog.clients,kind==='client'?name:$('scope').value)
+      }else if(!$('preferences').hidden){
+        if(kind==='client'){
+          options($('scope'),catalog.clients,name||catalog.clients[0])
+          if(old&&settingsClient===old){client=settingsClient=name;render()}
+        }
+        $('entrySearch').value=''
         renderSettings()
       }
-      if(kind==='client'&&!$('editor').open&&(!old||!client)){client=name;render()}
       break
     }
     case 'revealed':
@@ -529,7 +603,7 @@ window.receive=(type,data)=>{
       if($('editor').open){
         selectCredential(credentials.find(c=>c.id===data));$('pool').close()
       }else{
-        $('filter').value='';renderPool()
+        $('entrySearch').value='';renderSettings()
       }
       break
     }
@@ -591,7 +665,20 @@ function test(){
   fields.role.value='web';fields.role.onchange()
   if(!fields.nodeNumber.disabled)throw Error('standalone')
   $('cancel').click()
-  $('settings').click();$('export').click()
+  client='Lab';render()
+  $('settings').click()
+  if(!$('body').hidden||$('preferences').hidden||settingsKind!=='client'||$('entryBody').rows[0].cells[1].textContent!=='1')throw Error('client settings')
+  $('credentialTab').click()
+  if(!$('entryBody').textContent.includes('admin'))throw Error('credential list')
+  $('entryBody').querySelector('button').click()
+  if(!$('credentialEditor').open||editingCredential!==credentials[0])throw Error('credential settings')
+  $('closeCredential').click()
+  $('roleTab').click()
+  $('entrySearch').value='kube';$('entrySearch').oninput()
+  if($('entryBody').rows.length!==1||!$('entryBody').textContent.includes(kube))throw Error('role search')
+  $('clusterTab').click()
+  if($('scope').value!=='Lab'||!$('entryBody').textContent.includes('Demo'))throw Error('cluster settings')
+  $('transferTab').click();$('export').click()
   $('next').click()
   if(wizard.step!==4||!wizard.all)throw Error('full export')
   $('previous').click();$('exportMode').querySelector('[value=custom]').click()
@@ -609,6 +696,12 @@ function test(){
   if(active().length!==3)throw Error('select')
   $('cast').click();$('yes').click()
   const a=[...panes.values()]
+  const layout=$('grid').style.gridTemplateColumns
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:',',metaKey:true}))
+  if(live||$('preferences').hidden)throw Error('settings shortcut')
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))
+  if(!$('preferences').hidden||client!=='Lab'||active().length!==3||$('grid').style.gridTemplateColumns!==layout)throw Error('return to workspace')
+  $('cast').click();$('yes').click()
   a[0].term.input("printf 'PULSE_%d\\n' 347\r")
   setInterval(()=>{
     if(a.every(p=>{

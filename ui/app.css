@@ -15,7 +15,7 @@ button.primary{background:var(--mint);color:#07211a;font-weight:650;border-color
 nav button,.plain{background:none;border-color:transparent;color:var(--dim)}
 nav button{height:100%;border-radius:0}
 nav .active{color:var(--mint);box-shadow:inset 0 -2px var(--mint)}
-#body{min-height:0;flex:1;display:flex}
+#body,#preferences{min-height:0;flex:1;display:flex}
 aside,main,.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
 aside{width:274px;border-right:1px solid var(--line);background:#0e1319;padding:23px 15px 15px;gap:16px}
 main,.grow,section{flex:1}
@@ -36,7 +36,8 @@ summary button{float:right;padding:0 4px;font-size:11px;color:var(--mint)}
 strong,.meta,.bar span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta{font-size:11px;margin-top:5px}
 .on,.tag,h1 span,#status,.star{color:var(--mint)}
-#local kbd{float:right}
+#local,#settings{text-align:left}
+#local kbd,#settings kbd{float:right}
 .toolbar{padding:17px 22px;justify-content:start}
 #home{padding:0 22px 24px}
 .hero{position:relative;overflow:hidden;border:1px solid #25403c;border-radius:16px;background:radial-gradient(ellipse at 85% 45%,#103733,transparent 62%),linear-gradient(90deg,#101a1f,#0a1217);margin-bottom:26px}
@@ -70,15 +71,40 @@ label{color:#a9bac6;font-size:13px}
 label input:not([type=checkbox]){margin-top:7px;width:100%;color:white;background:#090e13}
 #remove,#deleteCredential,#deleteEntry,#closeSelected{color:#ff9185}
 .picker,.toolbar{display:flex;gap:6px}
-.picker,select,#preferences .row{margin-top:8px}
+.picker,select{margin-top:8px}
 .picker>*,select,form>*{min-width:0}
 .picker input,.picker select{flex:1;margin:0;background:#090e13}
 select{width:100%;height:36px;padding:0 8px;background:#090e13}
 select:focus{border-color:var(--mint)}
-#entries{max-height:45vh;overflow:auto;margin-top:14px}
-#entries .row{border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
-#entries span{min-width:0}
-#category{margin:0}
+#preferences aside>b{margin:5px 12px;font-size:20px}
+#settingTabs{display:grid;gap:5px;overflow:auto}
+#settingTabs button{border-color:transparent;background:none;text-align:left;font-size:14px;color:#adbdca;padding:12px 14px}
+#settingTabs button:hover{background:#17212a;color:white}
+#settingTabs button[aria-selected=true]{color:var(--mint);background:#12312c;box-shadow:inset 3px 0 var(--mint)}
+#settingTabs button:focus-visible{border-color:var(--mint)}
+#transferTab{margin-top:22px}
+#settingsPanel{padding:clamp(22px,3vw,46px);gap:22px;max-width:1200px}
+#settingsTitle{margin:0;font-size:26px;letter-spacing:-.7px}
+#settingFilters input,#activitySearch{background:#0e151c}
+#scope{width:32%;margin:0}
+#entries,#activityRows{min-height:0;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+#entries table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;text-align:left}
+#entries th,#entries td{padding:13px 16px;overflow-wrap:anywhere;border-bottom:1px solid var(--line)}
+#entries th{position:sticky;top:0;background:#18222b;color:#adbdca;font-size:12px;font-weight:550}
+#entries th:first-child{width:36%}
+#entries th:last-child,#entries td:last-child{text-align:right;width:112px}
+#entries td:first-child{font-weight:600}
+#entries td:not(:first-child){color:#b0c1cd}
+#entries tr:last-child td{border:0}
+#entries tbody tr:hover{background:#16222a}
+#entries button{padding:6px 11px}
+#emptyEntries{text-align:center;margin:36px 12px}
+#transferActions{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#transferActions button{text-align:left}
+#activity{display:flex;flex-direction:column;min-height:0;gap:12px}
+#activityRows{max-height:none;padding:0 14px}
+#activityRows>div{padding:14px 4px}
+#activityRows>div:last-child{border:0}
 #eye[aria-pressed=true]{color:var(--mint);border-color:var(--mint)}
 .open strong span{font-size:11px;font-weight:400;color:#a9bac6;margin-left:6px}
 .toolbar{flex-wrap:wrap}
@@ -98,8 +124,7 @@ button:disabled{opacity:.48;cursor:default}
 #records .grow{min-width:0}
 #toast{position:fixed;bottom:45px;left:50%;transform:translateX(-50%);border-radius:9px;z-index:12}
 #detail{white-space:pre-line;overflow-wrap:anywhere}
-.transferActions{border-top:1px solid var(--line);padding-top:16px}
-#wizard,#activity,#importReview{width:580px}
+#wizard,#importReview{width:580px}
 #wizard label,#importReview label{display:block;color:inherit}
 #exportMode,#exportPick,#exportSummary{margin:20px 0}
 #exportMode p{margin:4px 0 20px 27px}
@@ -111,7 +136,6 @@ button:disabled{opacity:.48;cursor:default}
 #pickRows input{accent-color:var(--mint);margin-right:9px}
 #pickRows .child{padding-left:24px}
 #reviewHosts{margin-bottom:16px;max-height:24vh}
-#activityRows{max-height:55vh}
 #activityRows time{display:block;color:var(--dim);font:var(--mono);margin-bottom:5px}
 #exportSummary label{min-width:0;flex:1}
 @media(max-width:1050px){aside{width:242px}.brand{width:140px}canvas{right:-15%;opacity:.6}}

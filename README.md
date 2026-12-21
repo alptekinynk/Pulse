@@ -74,13 +74,15 @@ Bu sürüm yerel imzalıdır. Apple Developer ID imzası ve noter onayı bulunma
 
 ## İlk bağlantı
 
-1. **Müşteri ekle** ile müşteriyi oluşturun. ⌘N ile makine adı ve adresini girin, müşteri ve rolü seçin. **Kayıt seç…** ile ortak bir kimlik bilgisi seçin veya oluşturun.
+1. **Ayarlar → Müşteriler → Müşteri ekle** ile müşteriyi oluşturun. **Bağlantılara dön** ile ana ekrana geçin. ⌘N ile makine adı ve adresini girin, müşteri ve rolü seçin. **Kayıt seç…** ile ortak bir kimlik bilgisi seçin veya oluşturun.
 2. Sol listeden makineye tıklayın. SSH ilk bağlantıda anahtar izi sorarsa onaylamadan önce sunucu yöneticisinden doğrulayın.
 3. OpenSSH mevcut SSH yapılandırmanızı ve anahtarlarınızı kullanır. İlk iki dakika içinde kayıtla eşleşen standart SSH parola istemine Pulse bir kez otomatik yanıt verir. Başarısız denemelerde, farklı istemlerde, ek doğrulama veya anahtar parolası gerektiğinde terminalde elle giriş yapın.
 4. ⌘K ile arayın. Enter ilk sonucu açar. Yıldız favoriye ekler, ⧉ adresi kopyalar, ••• kaydı düzenler. Müşteri sekmeleri envanteri filtreler. Açık terminaller sekme değişiminde görünür kalır.
 5. Cluster yanındaki ▷ ile filtreye uyan makineleri topluca açın. **Düzen** ile ızgara ve yan yana görünüm arasında geçin. ⌘T yeni yerel zsh açar. Paneli × ile kapatın. ⌘W ana pencereyi kapatır.
 
 ## Müşteriler, roller ve cluster’lar
+
+Sol menüden **Ayarlar**’ı seçin veya ⌘, tuşlarına basın. Açık terminaller çalışmaya devam eder, ortak yazma durur. **Bağlantılara dön** veya Esc ile aynı müşteri ve terminal düzenine dönün.
 
 **Ayarlar** içinden müşterileri, rolleri ve müşteriye bağlı cluster’ları yönetin. Yeni rol oluştururken **Cluster’a bağlı rol** seçeneğini işaretlerseniz makine formunda cluster seçimi gerekir. Müşteri ve cluster alanlarının yanındaki **＋** ile formdan ayrılmadan kayıt ekleyebilirsiniz. Ad değişikliği bağlı makineleri de günceller. Kullanılan roller ve cluster’lar tek başına silinemez.
 
@@ -90,7 +92,7 @@ Bu sürüm yerel imzalıdır. Apple Developer ID imzası ve noter onayı bulunma
 
 ## Kimlik bilgileri
 
-Sol menüde **Kimlik bilgileri → Yeni kayıt** ile bir kayıt adı, SSH kullanıcı adı ve parola kaydedin. Liste tüm müşteriler için ortaktır. Makine eklerken veya düzenlerken **Kayıt seç…** ile ad ya da kullanıcı adına göre arayın. Buradan da yeni kayıt oluşturabilirsiniz. Yeni kayıt hemen kasaya kaydedilir; makineyle bağlantısı makineyi kaydettiğinizde kurulur.
+**Ayarlar → Kimlik bilgileri → Kimlik bilgisi ekle** ile bir kayıt adı, SSH kullanıcı adı ve parola kaydedin. Liste tüm müşteriler için ortaktır. Makine eklerken veya düzenlerken **Kayıt seç…** ile ad ya da kullanıcı adına göre arayın. Buradan da yeni kayıt oluşturabilirsiniz. Yeni kayıt hemen kasaya kaydedilir; makineyle bağlantısı makineyi kaydettiğinizde kurulur.
 
 Göz düğmesi yazdığınız parolayı gösterir veya gizler. Kayıtlı parolayı görmek için düzenleme ekranında parola alanı boşken göz düğmesine basın ve Touch ID veya Mac parolasıyla doğrulayın. Pulse odağı kaybedince parola gizlenir.
 
@@ -110,14 +112,14 @@ Yayın, seçili panellerden girilen tuşları ve yapıştırılan metni iletir. 
 
 ## Veri aktarımı ve işlem geçmişi
 
-**Ayarlar → Dışa aktar** ile başka bir Pulse kurulumunda açılabilen `.pulse` dosyası oluşturun.
+**Ayarlar → Veri aktarımı → Dışa aktar** ile başka bir Pulse kurulumunda açılabilen `.pulse` dosyası oluşturun.
 
 - **Tümü** müşterileri, cluster’ları, rolleri, makineleri, favorileri ve parolalarıyla birlikte kimlik bilgilerini içerir. Eski makineye özel parolalar da aktarılır.
 - **Özel** ile sırayla kimlik bilgilerini, müşterileri ve makineleri seçin. Seçili kimlik bilgileri, onları kullanan bir makine seçmeseniz de paylaşılır. Yalnızca seçili makinelerin gerektirdiği roller ve cluster’lar eklenir. Seçmediğiniz kimlik bilgileri ve eski makineye özel parolalar paylaşılmaz. İlgili makineler kullanıcı adı ve parola olmadan aktarılır. Bu makineleri açmadan önce **Kimlik seç** üzerinden bir kayıt bağlayın.
 
 **Dosya parolası isteğe bağlıdır. Boş bırakırsanız dosyayı alan herkes içindeki parolaları okuyabilir.** Kayıtlı parolaları dışa aktaran kişi Mac’te kimliğini doğrular. Dosya parolası belirlerseniz dosya AES-256-GCM ile şifrelenir; alıcının dosyayı açabilmesi için parolayı ayrı bir kanaldan paylaşın.
 
-**Ayarlar → İçe aktar** ile güvendiğiniz bir `.pulse` dosyasını seçin. Önizlemede makineleri ve çakışma sayılarını kontrol edin. Varsayılan seçenek mevcut kayıtları korur. Aynı adlı kimlik bilgisinin içeriği farklıysa yeni makineye yerel parola bağlanmaz. **Güncelle** eşleşen kayıtları değiştirir; ortak kimlik bilgilerini kullanan tüm makineler etkilenebilir. **Kopya olarak ekle** çakışan müşterileri ve kimlik bilgilerini yeni adlarla oluşturur. Dosya boyutu sınırı 32 MB’tır.
+**Ayarlar → Veri aktarımı → İçe aktar** ile güvendiğiniz bir `.pulse` dosyasını seçin. Önizlemede makineleri ve çakışma sayılarını kontrol edin. Varsayılan seçenek mevcut kayıtları korur. Aynı adlı kimlik bilgisinin içeriği farklıysa yeni makineye yerel parola bağlanmaz. **Güncelle** eşleşen kayıtları değiştirir; ortak kimlik bilgilerini kullanan tüm makineler etkilenebilir. **Kopya olarak ekle** çakışan müşterileri ve kimlik bilgilerini yeni adlarla oluşturur. Dosya boyutu sınırı 32 MB’tır.
 
 **Ayarlar → İşlem geçmişi** başarılı kayıt değişikliklerini ve aktarımları tarih sırasıyla gösterir. Geçmiş yerel şifreli kasada tutulur, parola alanlarını içermez ve aktarım dosyasına eklenmez.
 

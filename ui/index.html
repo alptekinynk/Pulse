@@ -4,14 +4,14 @@
 <script defer src="xterm.js"></script><script defer src="addon-fit.js"></script><script defer src="app.js"></script></head>
 <body>
 <header><div class="brand"><svg width="33" height="25" viewBox="0 0 36 25"><path d="M0 13h8l5-10 7 19 5-13 3 4h8" stroke="currentColor" stroke-width="3" fill="none"/></svg>PULSE</div>
-<nav id="tabs"></nav><button id="new" class="primary">＋ Makine ekle</button></header>
+<nav id="tabs"></nav><button id="new" class="primary">＋ Makine ekle</button>
+<button class="plain" id="closeSettings" hidden>←　Bağlantılara dön</button></header>
 <div id="body"><aside>
 <div class="row"><b>Envanter</b><small id="count"></small></div>
 <div id="finder"><span>⌕</span><input id="search" placeholder="Makine, IP, rol ara"><kbd>⌘ K</kbd></div>
 <section id="inventory"></section>
-<button id="addClient">＋ Müşteri ekle</button>
-<div class="row"><button class="grow" id="credentials">Kimlik bilgileri</button><button id="settings">Ayarlar</button></div>
 <button id="local">＋　Yerel terminal <kbd>⌘ T</kbd></button>
+<button id="settings">⚙　Ayarlar <kbd>⌘ ,</kbd></button>
 </aside>
 <main>
 <div class="row toolbar"><b id="title">Çalışma alanı</b><small id="total"></small><div class="grow"></div>
@@ -29,7 +29,35 @@
 </div>
 <div id="grid" hidden></div>
 </main></div>
-<footer><span id="status">◇　Yerel kasa</span><span>SSH　/　ZSH</span><div class="grow"></div><span>⌘ N　Makine ekle</span><span id="time"></span></footer>
+<div id="preferences" hidden>
+<aside>
+<b>Ayarlar</b>
+<div id="settingTabs" role="tablist" aria-label="Ayarlar" aria-orientation="vertical">
+<button role="tab" id="clientTab" data-kind="client">Müşteriler</button>
+<button role="tab" id="credentialTab" data-kind="credential">Kimlik bilgileri</button>
+<button role="tab" id="roleTab" data-kind="role">Roller</button>
+<button role="tab" id="clusterTab" data-kind="cluster">Cluster’lar</button>
+<button role="tab" id="transferTab" data-kind="transfer">Veri aktarımı</button>
+<button role="tab" id="historyTab" data-kind="history">İşlem geçmişi</button>
+</div>
+</aside>
+<main id="settingsPanel" role="tabpanel">
+<div class="row"><h2 id="settingsTitle"></h2><button class="primary" id="addEntry"></button></div>
+<div class="row" id="settingFilters">
+<select id="scope" aria-label="Müşteri"></select>
+<input id="entrySearch" class="grow" type="search" aria-label="Kayıtlarda ara">
+</div>
+<div id="entries"><table><thead id="entryHead"></thead><tbody id="entryBody"></tbody></table><p id="emptyEntries"></p></div>
+<div id="transferActions" hidden>
+<button id="export" class="card"><em>↑</em><strong>Dışa aktar</strong><p>Tüm kayıtları veya seçtiklerini bir .pulse dosyasına kaydet.</p></button>
+<button id="import" class="card"><em>↓</em><strong>İçe aktar</strong><p>Bir .pulse dosyası seç ve kayıtları eklemeden önce incele.</p></button>
+</div>
+<div id="activity" hidden>
+<input type="search" id="activitySearch" placeholder="İşlem veya kayıt ara…">
+<div class="scrollList" id="activityRows"></div>
+</div>
+</main></div>
+<footer><span id="status">◇　Yerel kasa</span><span>SSH　/　ZSH</span><div class="grow"></div><span id="shortcut">⌘ N　Makine ekle</span><span id="time"></span></footer>
 <dialog id="editor"><form id="form" autocomplete="off">
 <div class="row"><b id="formtitle"></b><button type="button" id="cancel">✕</button></div>
 <label>Makine adı<input required name="name" maxlength="64" placeholder="web-prod-01"></label>
@@ -57,12 +85,6 @@
 <div><label for="secret">Parola</label><div class="picker"><input id="secret" type="password" name="password" autocomplete="new-password" spellcheck="false"><button type="button" id="eye" title="Parolayı göster" aria-label="Parolayı göster">👁</button></div></div>
 <div class="row"><span class="grow" id="usage"></span><button type="button" id="deleteCredential">Sil</button><button class="primary">Kaydet</button></div>
 </form></dialog>
-<dialog id="preferences">
-<div class="row"><b>Ayarlar</b><button id="closeSettings">✕</button></div>
-<div class="row"><select class="grow" id="category"><option value="role">Roller</option><option value="client">Müşteriler</option><option value="cluster">Cluster’lar</option></select><button class="primary" id="addEntry">＋ Ekle</button></div>
-<select id="scope" aria-label="Müşteri"></select><div id="entries"></div>
-<div class="row transferActions"><button id="export">↑ Dışa aktar</button><button id="import">↓ İçe aktar</button><button id="history">İşlem geçmişi</button></div>
-</dialog>
 <dialog id="wizard">
 <div class="row"><b id="stepTitle">Dışa aktar</b><button id="closeWizard">✕</button></div>
 <div id="exportMode">
@@ -90,11 +112,6 @@
 <label>Çakışan kayıtlar<select id="conflict"><option value="keep">Mevcut kayıtları koru</option><option value="update">Mevcut kayıtları güncelle</option><option value="copy">Kopya olarak ekle</option></select></label>
 <p id="conflictHint"></p>
 <div class="row"><span class="notice">Yalnızca güvendiğiniz dosyaları içe aktarın.</span><button id="applyImport" class="primary">İçe aktar</button></div>
-</dialog>
-<dialog id="activity">
-<div class="row"><b>İşlem geçmişi</b><button id="closeActivity">✕</button></div>
-<input type="search" id="activitySearch" placeholder="İşlem veya kayıt ara…">
-<div class="scrollList" id="activityRows"></div>
 </dialog>
 <dialog id="entry"><form id="entryForm">
 <div class="row"><b id="entryTitle"></b><button type="button" id="closeEntry">✕</button></div>
