@@ -68,7 +68,18 @@ form{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 form .row{grid-column:1/-1}
 label{color:#a9bac6;font-size:13px}
 label input:not([type=checkbox]){margin-top:7px;width:100%;color:white;background:#090e13}
-#remove{color:#ff9185}
+#remove,#deleteCredential{color:#ff9185}
+#deleteCredential:disabled{opacity:.45;cursor:not-allowed}
+.wide{grid-column:1/-1}
+#choose,#records strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#choose::after{content:'▾';float:right;color:var(--mint)}
+#pool p,#usage{color:var(--dim);font-size:13px}
+#filter{width:100%;margin-bottom:10px}
+#records{max-height:48vh;overflow:auto}
+#records .row{padding:12px 0;border-top:1px solid var(--line)}
+#records strong,#records span{display:block}
+#records span{font:var(--mono);color:var(--dim);margin-top:5px;overflow-wrap:anywhere}
+#records .grow{min-width:0}
 #toast{position:fixed;bottom:45px;left:50%;transform:translateX(-50%);border-radius:9px;z-index:12}
 #detail{white-space:pre-line;overflow-wrap:anywhere}
 @media(max-width:1050px){aside{width:242px}.brand{width:140px}canvas{right:-15%;opacity:.6}}

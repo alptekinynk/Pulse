@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id)
 const post=(op,args={})=>webkit.messageHandlers.pulse.postMessage({op,...args})
 window.onerror=(s,f,l)=>post('log',{s:s+' @'+l})
 let hosts=[],client='',edit=null,live=false,side=false,timer
+let credentials=[],selected=null,editingCredential=null
 const panes=new Map()
 const uuid=()=>crypto.randomUUID()
 function el(tag,text='',cls=''){
@@ -12,7 +13,8 @@ function btn(text,fn,cls='plain',title=''){
   const b=el('button',text,cls);b.onclick=fn;b.title=title;return b
 }
 function toast(s){
-  const t=$('toast');($('editor').open?$('editor'):document.body).append(t)
+  const t=$('toast'),dialog=[...document.querySelectorAll('dialog[open]')].pop()
+  ;(dialog||document.body).append(t)
   t.textContent=s;t.hidden=false;clearTimeout(timer);timer=setTimeout(()=>t.hidden=true,4000)
 }
 function ask(q,d,yes,fn){
@@ -21,6 +23,61 @@ function ask(q,d,yes,fn){
   $('ask').showModal()
 }
 $('no').onclick=()=>$('ask').close()
+function selectCredential(c){
+  selected=c
+  $('choose').textContent=c?`${c.name} · ${c.user}`:'Kayıt seç…'
+  $('manual').hidden=!c
+  $('username').hidden=$('secret').hidden=!!c
+  const f=$('form').elements
+  f.user.disabled=f.password.disabled=f.clear.disabled=!!c
+  const saved=edit?.saved&&!edit.credentialID
+  f.password.placeholder=saved?'Kayıtlı · boş bırakırsanız korunur':'SSH anahtarı veya elle giriş'
+  $('clearbox').hidden=!!c||!saved
+}
+function usage(c){return hosts.filter(h=>h.credentialID===c.id).length}
+function renderPool(){
+  const list=$('records'),q=$('filter').value.trim().toLowerCase()
+  list.replaceChildren()
+  for(const c of credentials){
+    if(!(c.name+' '+c.user).toLowerCase().includes(q))continue
+    const row=el('div','','row'),info=el('div','','grow')
+    info.append(el('strong',c.name),el('span',`${c.user} · ${usage(c)} makine`))
+    row.append(info)
+    if($('editor').open)row.append(btn('Seç',()=>{selectCredential(c);$('pool').close()},'primary'))
+    else row.append(btn('Düzenle',()=>credentialEditor(c),''))
+    list.append(row)
+  }
+  if(!list.childElementCount)list.append(el('p',credentials.length?'Eşleşen kayıt yok.':'Henüz kayıt yok. “Yeni kayıt” ile başlayın.'))
+}
+function openPool(){
+  disarm()
+  $('poolTitle').textContent=$('editor').open?'Kimlik bilgisi seç':'Kimlik bilgileri'
+  $('filter').value='';renderPool();$('pool').showModal();$('filter').focus()
+}
+function credentialEditor(c=null){
+  editingCredential=c
+  const f=$('credentialForm').elements,count=c?usage(c):0
+  $('credentialTitle').textContent=c?'Kimlik bilgisini düzenle':'Yeni kimlik bilgisi'
+  f.name.value=c?.name||'';f.user.value=c?.user||''
+  f.password.value='';f.password.required=!c
+  f.password.placeholder=c?'Boş bırakırsanız korunur':''
+  $('usage').textContent=count?`${count} makine kullanıyor. Silmek için önce bağlantıları kaldırın.`:''
+  $('deleteCredential').hidden=!c;$('deleteCredential').disabled=count>0
+  $('credentialEditor').showModal();f.name.focus()
+}
+$('credentials').onclick=$('choose').onclick=openPool
+$('manual').onclick=()=>selectCredential(null)
+$('filter').oninput=renderPool
+$('closePool').onclick=()=>$('pool').close()
+$('addCredential').onclick=()=>credentialEditor()
+$('closeCredential').onclick=()=>$('credentialEditor').close()
+$('credentialEditor').onclose=()=>{$('credentialForm').reset();$('toast').hidden=true}
+$('deleteCredential').onclick=()=>post('deleteCredential',{id:editingCredential.id})
+$('credentialForm').onsubmit=e=>{
+  e.preventDefault()
+  const f=e.target.elements
+  post('saveCredential',{id:editingCredential?.id||uuid(),name:f.name.value.trim(),user:f.user.value.trim(),password:f.password.value})
+}
 function editor(h=null){
   disarm();edit=h
   $('form').reset()
@@ -28,13 +85,14 @@ function editor(h=null){
   const fields=$('form').elements
   for(const k of ['name','client','cluster','role','host','port','user'])
     fields[k].value=(h||{client,port:22})[k]||''
-  fields.password.placeholder=h?.saved?'Kayıtlı · boş bırakırsanız korunur':'SSH anahtarı veya elle giriş'
-  $('clearbox').hidden=!h?.saved;$('remove').hidden=!h
+  selectCredential(credentials.find(c=>c.id===h?.credentialID))
+  $('remove').hidden=!h
   $('editor').showModal();fields.name.focus()
 }
 $('form').onsubmit=e=>{
   e.preventDefault()
   const obj=Object.fromEntries(new FormData(e.target))
+  if(selected){obj.credentialID=selected.id;obj.user=selected.user}
   for(const k in obj)if(k!=='password')obj[k]=obj[k].trim()
   post('save',{...obj,id:edit?.id||uuid(),star:edit?.star||false,clear:!!obj.clear})
 }
@@ -148,7 +206,11 @@ function start(h=null){
   function close(){
     disarm();post('stop',{id});observer.disconnect();term.dispose();panes.delete(id);box.remove();arrange()
   }
-  const retry=btn('↻',()=>{close();start(h)},'plain','Yeniden bağlan');retry.hidden=true;p.retry=retry
+  const retry=btn('↻',()=>{
+    const current=h?hosts.find(m=>m.id===h.id):null
+    if(h&&!current)return toast('Makine artık kayıtlı değil.')
+    close();start(current)
+  },'plain','Yeniden bağlan');retry.hidden=true;p.retry=retry
   bar.append(check,title,key,retry,btn('×',()=>p.ended?close():ask('Oturumu kapat?',label,'Kapat',close)))
   box.append(bar,area);$('grid').append(box);arrange()
   term.loadAddon(fit);term.open(area)
@@ -187,6 +249,16 @@ document.addEventListener('keydown',e=>{
 },true)
 window.receive=(type,data)=>{
   switch(type){
+    case 'credentials':credentials=data.sort((a,b)=>a.name.localeCompare(b.name,'tr'));break
+    case 'credentialSaved':{
+      $('credentialEditor').close()
+      if($('editor').open){
+        selectCredential(credentials.find(c=>c.id===data));$('pool').close()
+      }else{
+        $('filter').value='';renderPool()
+      }
+      break
+    }
     case 'hosts':hosts=data;render();$('status').textContent='◇　Yerel kasa · AES-256';break
     case 'saved':
       if(data==='save'){client=$('form').elements.client.value.trim();$('search').value='';render()}
@@ -227,6 +299,12 @@ function test(){
   hosts=[fixture];render()
   editor(fixture)
   if(!$('form').elements.host.value || !document.querySelector('.open'))throw Error('editor')
+  credentials=[{id:uuid(),user:'admin',name:'Lab admin'}]
+  $('choose').click();$('records').querySelector('button').click()
+  if(selected!==credentials[0]||new FormData($('form')).has('password'))throw Error('selection')
+  $('manual').click()
+  if(selected||$('form').elements.user.disabled||$('clearbox').hidden)throw Error('manual')
+  credentials=[]
   $('cancel').click()
   hosts=[];render()
   lab()

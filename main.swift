@@ -3,17 +3,31 @@ import WebKit
 import CryptoKit
 import Security
 
+func validUser(_ user:String)->Bool {
+    user.range(of:"\\A[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\\z",options:.regularExpression) != nil
+}
+func validPassword(_ password:String)->Bool {
+    !password.contains(where:{$0.isNewline || $0.asciiValue == 0})
+}
+struct Credential: Codable {
+    var id,name,user,password:String
+}
+struct Inventory: Codable {
+    var hosts:[Host]
+    var credentials:[Credential]
+}
 struct Host: Codable {
     var id, name, client, cluster, role, host, user, port: String
     var password: String?
     var star: Bool
+    var credentialID:String?
     var valid: Bool {
         func matches(_ s:String,_ p:String)->Bool { s.range(of:p,options:.regularExpression) != nil }
         return UUID(uuidString:id) != nil && !name.isEmpty && !client.isEmpty && !cluster.isEmpty &&
             matches(host,"\\A[A-Za-z0-9:][A-Za-z0-9._:-]{0,252}\\z") &&
-            matches(user,"\\A[A-Za-z0-9_][A-Za-z0-9._-]{0,127}\\z") &&
+            validUser(user) &&
             (1...65535).contains(Int(port) ?? 0) && port.allSatisfy({$0.isNumber}) &&
-            !(password ?? "").contains(where:{$0.isNewline || $0.asciiValue == 0})
+            validPassword(password ?? "")
     }
 }
 struct Failure: LocalizedError {
@@ -24,6 +38,12 @@ class Vault {
     var service="local.pulse.sshmanager"
     var file=FileManager.default.urls(for:.applicationSupportDirectory,in:.userDomainMask)[0].appendingPathComponent("PulseSSH/vault.bin")
     var hosts=[Host]()
+    var credentials=[Credential]()
+    func password(for target:Host)->String? {
+        guard let h=hosts.first(where:{$0.id==target.id && $0.host==target.host && $0.user==target.user && $0.port==target.port && $0.credentialID==target.credentialID}) else{return nil}
+        guard let id=h.credentialID else{return h.password}
+        return credentials.first{$0.id==id}?.password
+    }
     var key:SymmetricKey?
     func unlock() throws -> SymmetricKey {
         if let key {return key}
@@ -50,11 +70,29 @@ class Vault {
         }
         let record=Host(id:UUID().uuidString,name:"test",client:"lab",cluster:"test",role:"web",host:"example.test",user:"demo",port:"22",password:UUID().uuidString,star:false)
         guard record.valid else {throw Failure("validation")}
-        try temp.save([record])
+        let legacy=try AES.GCM.seal(JSONEncoder().encode([record]),using:temp.unlock()).combined!
+        try FileManager.default.createDirectory(at:temp.file.deletingLastPathComponent(),withIntermediateDirectories:true)
+        try legacy.write(to:temp.file)
+        try temp.load()
+        guard temp.hosts.first?.password==record.password else{throw Failure("legacy")}
+        var c=Credential(id:UUID().uuidString,name:"shared",user:"admin",password:UUID().uuidString)
+        var linked=record
+        linked.id=UUID().uuidString;linked.credentialID=c.id
+        try temp.save([record,linked],credentials:[c])
         temp.key=nil;temp.hosts=[]
         try temp.load()
         var bytes=try Data(contentsOf:temp.file)
-        guard temp.hosts.first?.password==record.password, bytes.range(of:Data(record.password!.utf8))==nil else{throw Failure("vault")}
+        let target=temp.hosts[1]
+        guard temp.hosts.first?.password==record.password, bytes.range(of:Data(record.password!.utf8))==nil,
+              target.password==nil,target.user==c.user,temp.password(for:target)==c.password,
+              bytes.range(of:Data(c.password.utf8))==nil else{throw Failure("vault")}
+        guard (try? temp.save(temp.hosts,credentials:[]))==nil else{throw Failure("in use")}
+        c.password=UUID().uuidString
+        try temp.save(temp.hosts,credentials:[c])
+        guard temp.password(for:target)==c.password else{throw Failure("rotation")}
+        c.user="other"
+        try temp.save(temp.hosts,credentials:[c])
+        guard temp.password(for:target)==nil else{throw Failure("stale session")}
         bytes[15] ^= 1
         try bytes.write(to:temp.file)
         if (try? temp.load()) != nil {throw Failure("integrity")}
@@ -63,14 +101,28 @@ class Vault {
     func load() throws {
         guard FileManager.default.fileExists(atPath:file.path) else{return}
         let data=try AES.GCM.open(AES.GCM.SealedBox(combined:Data(contentsOf:file)),using:unlock())
-        hosts=try JSONDecoder().decode([Host].self,from:data)
+        let decoder=JSONDecoder()
+        if let legacy=try? decoder.decode([Host].self,from:data) {
+            hosts=legacy;credentials=[]
+        } else {
+            let inventory=try decoder.decode(Inventory.self,from:data)
+            hosts=inventory.hosts;credentials=inventory.credentials
+        }
     }
-    func save(_ list:[Host]) throws {
+    func save(_ list:[Host],credentials updated:[Credential]?=nil) throws {
+        let pool=updated ?? credentials
+        var inventory=Inventory(hosts:list,credentials:pool)
+        for i in list.indices {
+            guard let id=list[i].credentialID else{continue}
+            guard let c=pool.first(where:{$0.id==id}) else{throw Failure("Bağlı kimlik bilgisi bulunamadı.")}
+            inventory.hosts[i].user=c.user
+            inventory.hosts[i].password=nil
+        }
         let dir=file.deletingLastPathComponent()
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true,attributes:[.posixPermissions:0o700])
-        let data=try AES.GCM.seal(JSONEncoder().encode(list),using:unlock()).combined!
+        let data=try AES.GCM.seal(JSONEncoder().encode(inventory),using:unlock()).combined!
         try data.write(to:file,options:.atomic)
-        hosts=list
+        hosts=inventory.hosts;credentials=pool
     }
 }
 class Session {
@@ -168,9 +220,10 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
         let list=try vault.hosts.map {h -> [String:Any] in
             var copy=h;copy.password=nil
             var obj=try JSONSerialization.jsonObject(with:JSONEncoder().encode(copy)) as! [String:Any]
-            obj["saved"] = !(h.password ?? "").isEmpty
+            obj["saved"] = h.credentialID != nil || !(h.password ?? "").isEmpty
             return obj
         }
+        emit("credentials",vault.credentials.map{["id":$0.id,"name":$0.name,"user":$0.user]})
         emit("hosts",list)
     }
     func confirm(_ title:String,_ message:String,_ action:String)->Bool {
@@ -187,20 +240,47 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
             case "init":
                 if testing {do {try vault.verify()} catch {print(error);exit(3)};emit("test",true);return}
                 try vault.load();ready=true;try refresh()
+            case "saveCredential","deleteCredential":
+                guard ready,UUID(uuidString:id) != nil else{throw Failure("Kasa kilitli veya kayıt geçersiz.")}
+                let old=vault.credentials.first{$0.id==id}
+                var pool=vault.credentials.filter{$0.id != id}
+                let count=vault.hosts.filter{$0.credentialID==id}.count
+                if op=="deleteCredential" {
+                    guard let old else{return}
+                    guard count==0 else{throw Failure("Bu kaydı kullanan \(count) makine var. Önce bağlantılarını kaldırın.")}
+                    guard confirm("Kimlik bilgisi silinsin mi?",old.name,"Sil") else{return}
+                } else {
+                    var c=try JSONDecoder().decode(Credential.self,from:JSONSerialization.data(withJSONObject:args))
+                    if c.password.isEmpty {c.password=old?.password ?? ""}
+                    guard !c.name.isEmpty,validUser(c.user),!c.password.isEmpty,validPassword(c.password) else{throw Failure("Kayıt adı, kullanıcı veya parola geçersiz.")}
+                    guard !pool.contains(where:{$0.name.localizedCaseInsensitiveCompare(c.name) == .orderedSame}) else{throw Failure("Bu kayıt adı zaten kullanılıyor.")}
+                    if count>0 && (c.user != old?.user || c.password != old?.password) {
+                        guard confirm("Kimlik bilgileri güncellensin mi?","Bu değişiklik \(count) makineyi etkiler.","Güncelle") else{return}
+                    }
+                    pool.append(c)
+                }
+                try vault.save(vault.hosts,credentials:pool);try refresh();emit("credentialSaved",id)
             case "save","delete","star":
                 guard ready else{throw Failure("Kasa kilitli. Uygulamayı yeniden açın.")}
                 var list=vault.hosts.filter{$0.id != id}
                 if op=="save" {
                     var item=try JSONDecoder().decode(Host.self,from:JSONSerialization.data(withJSONObject:args))
+                    if let cid=item.credentialID {
+                        guard let c=vault.credentials.first(where:{$0.id==cid}) else{throw Failure("Kimlik bilgisi bulunamadı.")}
+                        item.user=c.user;item.password=nil
+                        if !(h?.password ?? "").isEmpty {
+                            guard confirm("Makineye özel parola silinsin mi?","Bu makine artık \(c.name) kaydını kullanacak.","Değiştir") else{return}
+                        }
+                    }
                     guard item.valid else{throw Failure("Adres, kullanıcı adı veya port geçersiz.")}
                     if item.password=="" && args["clear"] as? Bool != true {item.password=h?.password}
-                    if let h, item.password != nil && item.password==h.password && (item.host != h.host || item.user != h.user || item.port != h.port) {
+                    if let h, item.credentialID==h.credentialID, (item.credentialID != nil || (item.password != nil && item.password==h.password)), (item.host != h.host || item.user != h.user || item.port != h.port) {
                         guard confirm("Parola yeni adrese taşınsın mı?","\(item.user)@\(item.host):\(item.port)","Taşı") else{return}
                     }
                     list.append(item)
                 } else if op=="star",var item=h {item.star.toggle();list.append(item)}
                 else if op=="delete" {
-                    guard confirm("Makineyi sil?","Kayıt ve parolası silinir. Açık oturumlar devam eder.","Sil") else{return}
+                    guard confirm("Makineyi sil?","Makine ve varsa makineye özel parolası silinir. Açık oturumlar devam eder.","Sil") else{return}
                 }
                 try vault.save(list);try refresh();emit("saved",op)
             case "start":
@@ -216,7 +296,7 @@ class App:NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKNavigationD
             case "input":if let s=args["s"] as? String {sessions[id]?.send(s)}
             case "resize":if let s=sessions[id],let c=args["cols"] as? Int,let r=args["rows"] as? Int {resizeShell(s.fd,Int32(c),Int32(r))}
             case "password":
-                guard let s=sessions[id],let t=s.target,let p=vault.hosts.first(where:{$0.id==t.id && $0.host==t.host && $0.user==t.user && $0.port==t.port})?.password,!p.isEmpty,echoOff(s.fd) != 0 else{throw Failure("SSH parola istemini bekleyin veya kaydı kontrol edin.")}
+                guard let s=sessions[id],let t=s.target,let p=vault.password(for:t),!p.isEmpty,echoOff(s.fd) != 0 else{throw Failure("SSH parola istemini bekleyin veya kaydı kontrol edin.")}
                 if confirm("Parola gönderilsin mi?","\(t.user)@\(t.host):\(t.port) için SSH parola istemini gördüğünüzden emin olun.","Gönder"),echoOff(s.fd) != 0 {s.send(p+"\r")}
             case "copy":if let s=args["s"] as? String {NSPasteboard.general.clearContents();NSPasteboard.general.setString(s,forType:.string)}
             case "pass":if testing {print("PASS");sessions.values.forEach{$0.stop()};exit(0)}

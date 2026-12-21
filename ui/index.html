@@ -9,6 +9,7 @@
 <div class="row"><b>Envanter</b><small id="count"></small></div>
 <div id="finder"><span>⌕</span><input id="search" placeholder="Makine, IP, rol ara"><kbd>⌘ K</kbd></div>
 <section id="inventory"></section>
+<button id="credentials">Kimlik bilgileri</button>
 <button id="local">＋　Yerel terminal <kbd>⌘ T</kbd></button>
 </aside>
 <main>
@@ -35,11 +36,25 @@
 <label>Cluster<input required name="cluster" list="clusters" maxlength="60" placeholder="Production"></label>
 <label>IP adresi veya sunucu adı<input required name="host" placeholder="10.0.1.12"></label>
 <label>SSH portu<input type="number" min="1" max="65535" name="port" required></label>
-<label>Kullanıcı<input required name="user" placeholder="admin"></label>
-<label>Parola · isteğe bağlı<input name="password" type="password" autocomplete="new-password"></label>
+<div class="row"><label for="choose">Kimlik bilgileri</label><button type="button" class="grow" id="choose"></button><button type="button" id="manual">Elle gir</button></div>
+<label id="username">Kullanıcı<input required name="user" placeholder="admin"></label>
+<label id="secret">Parola · isteğe bağlı<input name="password" type="password" autocomplete="new-password"></label>
 <datalist id="clients"></datalist><datalist id="clusters"></datalist>
 <div class="row"><label id="clearbox"><input type="checkbox" name="clear"> Kayıtlı parolayı sil</label>
 <span class="grow"></span><button type="button" id="remove">Sil</button><button class="primary">Kaydet</button></div>
+</form></dialog>
+<dialog id="pool">
+<div class="row"><b class="grow" id="poolTitle"></b><button id="addCredential" class="primary">＋ Yeni kayıt</button><button id="closePool">✕</button></div>
+<p>Tüm müşteriler için ortak kayıtlar</p>
+<input id="filter" type="search" placeholder="Kayıt adı veya kullanıcı ara">
+<div id="records"></div>
+</dialog>
+<dialog id="credentialEditor"><form id="credentialForm" autocomplete="off">
+<div class="row"><b class="grow" id="credentialTitle"></b><button type="button" id="closeCredential">✕</button></div>
+<label class="wide">Kayıt adı<input required name="name" maxlength="64" placeholder="Production Root"></label>
+<label>Kullanıcı<input required name="user" maxlength="128" placeholder="root"></label>
+<label>Parola<input type="password" name="password" autocomplete="new-password"></label>
+<div class="row"><span class="grow" id="usage"></span><button type="button" id="deleteCredential">Sil</button><button class="primary">Kaydet</button></div>
 </form></dialog>
 <dialog id="ask"><b id="question"></b><p id="detail"></p><div class="row"><button id="no">İptal</button><button id="yes"></button></div></dialog>
 <div id="toast" hidden></div></body></html>

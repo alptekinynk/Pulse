@@ -74,11 +74,19 @@ Bu sürüm yerel imzalıdır. Apple Developer ID imzası ve noter onayı bulunma
 
 ## İlk bağlantı
 
-1. ⌘N ile ad, müşteri, cluster, kullanıcı ve adresi girin. Rol alanına örneğin “PostgreSQL / birincil” yazabilirsiniz. Parola isteğe bağlıdır.
+1. ⌘N ile ad, müşteri, cluster ve adresi girin. **Kayıt seç…** ile ortak bir kimlik bilgisi seçin veya kullanıcı adını elle girin. Elle girişte parola isteğe bağlıdır.
 2. Sol listeden makineye tıklayın. SSH ilk bağlantıda anahtar izi sorarsa onaylamadan önce sunucu yöneticisinden doğrulayın.
 3. OpenSSH, mevcut SSH yapılandırmanızı ve anahtarlarınızı kullanır. SSH parola istediğinde panel başlığındaki **Parola** düğmesi kayıtlı parolayı yalnız o oturuma yollar. İstemin doğru makineye ait olduğunu kontrol edin. Düğme yalnızca terminal yankısı kapalı ve satır modu açıkken çalışır. Bu kontrol istemin kimliğini doğrulayamaz.
 4. ⌘K ile arayın. Enter ilk sonucu açar. Yıldız favoriye ekler, ⧉ adresi kopyalar, ••• kaydı düzenler. Müşteri sekmeleri envanteri filtreler. Açık terminaller sekme değişiminde görünür kalır.
 5. Cluster yanındaki ▷ ile filtreye uyan makineleri topluca açın. **Düzen** ile ızgara ve yan yana görünüm arasında geçin. ⌘T yeni yerel zsh açar. Paneli × ile kapatın. ⌘W ana pencereyi kapatır.
+
+## Kimlik bilgileri
+
+Sol menüde **Kimlik bilgileri → Yeni kayıt** ile bir kayıt adı, SSH kullanıcı adı ve parola kaydedin. Liste tüm müşteriler için ortaktır. Makine eklerken veya düzenlerken **Kayıt seç…** ile ad ya da kullanıcı adına göre arayın. Buradan da yeni kayıt oluşturabilirsiniz. Yeni kayıt hemen kasaya kaydedilir; makineyle bağlantısı makineyi kaydettiğinizde kurulur.
+
+**Düzenle** ile yapılan değişiklikler bağlı tüm makinelerde geçerli olur. Bu işlem sunucudaki parolayı değiştirmez. Kullanıcı adını değiştirdiyseniz açık SSH oturumlarına yeniden bağlanın. Kullanımdaki bir kaydı silmek için önce ilgili makinelerde **Elle gir** seçeneğine geçin veya başka bir kayıt seçin.
+
+Mevcut makineler kendi giriş bilgilerini korur. İlk kayıtta kasa yeni biçime geçer; eski Pulse sürümleri bu biçimi açamaz.
 
 ## Ortak yazma
 
